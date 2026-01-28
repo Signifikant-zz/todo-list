@@ -31,6 +31,9 @@ export const contextMenu = ref({
   options: [] as ContextMenuOption[]
 })
 
+const editingId = ref<string | null>(null)
+const editBuffer = ref('')
+
 export function useTodoStore() {
 
   // --- COMPUTED PROPERTIES ---
@@ -120,6 +123,26 @@ export function useTodoStore() {
     };
   }
 
+  const startEdit = (id: string, initialText: string) => {
+    editingId.value = id
+    editBuffer.value = initialText
+  }
+
+  const cancelEdit = () => {
+    editingId.value = null
+    editBuffer.value = ''
+  }
+
+  // Diese Funktion übernimmt das Speichern für ALLES (Todo oder Liste)
+  const applyEdit = (callback: (newText: string) => void) => {
+    const trimmed = editBuffer.value.trim()
+    if (trimmed) {
+      callback(trimmed)
+      saveToLocalStorage()
+    }
+    cancelEdit()
+  }
+
   return {
     lists, // Das Haupt-Array
     activeLists,
@@ -131,6 +154,11 @@ export function useTodoStore() {
     saveToLocalStorage,
     loadFromLocalStorage,
     contextMenu,
-    openMenu
+    openMenu,
+    editingId,
+    editBuffer,
+    startEdit,
+    cancelEdit,
+    applyEdit
   }
 }

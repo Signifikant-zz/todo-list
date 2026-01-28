@@ -1,18 +1,14 @@
 <template>
-
   <section class="todo-panel" v-if="selectedList">
     <header class="panel-header">
       <div class="title-row">
-        <h1
-          :class="{'is-inactive': !selectedList.isActive}"
-        >{{ selectedList.title }}</h1>
+        <h1 :class="{'is-inactive': !selectedList.isActive}">
+          {{ selectedList.title }}
+        </h1>
       </div>
     </header>
 
-    <div
-        v-if="selectedList.isActive"
-        class="input-section"
-    >
+    <div v-if="selectedList.isActive" class="input-section">
       <div class="input-wrapper">
         <input
             v-model="newTodoText"
@@ -29,10 +25,7 @@
         </button>
       </div>
     </div>
-    <div
-        v-else
-        class="input-section info-text"
-    >
+    <div v-else class="input-section info-text">
       <p>Diese Liste ist archiviert. Reaktivieren Sie die Liste, um neue Aufgaben hinzuzufügen.</p>
     </div>
 
@@ -41,34 +34,51 @@
           v-model="selectedList.todos"
           item-key="id"
           handle=".todo-row"
-          :delay="150"
+          :delay="100"
           :delay-on-touch-only="false"
           filter=".custom-checkbox-container, .menu-trigger-btn, .inline-edit-input"
           :prevent-on-filter="false"
           ghost-class="sortable-ghost"
           drag-class="sortable-drag"
           chosen-class="sortable-chosen"
-          @end="saveToLocalStorage"
+          @end="store.saveToLocalStorage"
       >
         <template #item="{ element }">
-          <div
-              class="todo-row"
-              @contextmenu.prevent="handleTodoMenu($event, element)"
-          >
-            <label class="custom-checkbox-container">
+          <div class="todo-row" @contextmenu.prevent="handleTodoMenu($event, element)">
+
+            <div class="checkbox-area">
+              <label class="custom-checkbox-container">
+                <input
+                    type="checkbox"
+                    v-model="element.isDone"
+                    @change="store.saveToLocalStorage"
+                    :disabled="editingId === element.id"
+                />
+                <span class="checkmark" :class="{ 'is-editing-checkmark': editingId === element.id }"></span>
+              </label>
+            </div>
+
+            <div class="content-area">
               <input
-                  type="checkbox"
-                  v-model="element.isDone"
-                  @change="saveToLocalStorage"
+                  v-if="editingId === element.id"
+                  v-model="editBuffer"
+                  class="inline-edit-input"
+                  @keyup.enter="finishTodoEdit(element)"
+                  @blur="finishTodoEdit(element)"
+                  @keyup.esc="store.cancelEdit()"
+                  v-focus
               />
-              <span class="checkmark"></span>
               <span
+                  v-else
                   class="todo-text"
-                  :class="{ 'is-done': element.isDone }">
+                  :class="{ 'is-done': element.isDone }"
+              >
                 {{ element.text }}
               </span>
-            </label>
+            </div>
+
             <button
+                v-if="editingId !== element.id"
                 class="menu-trigger-btn"
                 @click.stop="handleTodoMenu($event, element)"
             >
@@ -86,79 +96,69 @@
     <p>Wähle eine Liste aus, um deine Aufgaben zu sehen.</p>
   </section>
 
-<!--  <AppContextMenu :closeOnMouseLeave="false" />-->
-<!--  <AppContextMenu :closeOnMouseLeave="true" :leaveDelay="300" />-->
   <AppContextMenu
       v-if="contextMenu.show"
       :closeOnMouseLeave="false"
       :useRadiusCheck="true"
       :radius="40"
   />
-
 </template>
 
 <script setup lang="ts">
+import { ref, toRefs } from 'vue'
+import draggable from 'vuedraggable'
+import AppContextMenu from '@/components/AppContextMenu.vue'
+import { useTodoStore } from '@/composables/useTodoStore.ts'
 
-import { ref }                from 'vue'
-import draggable              from 'vuedraggable'
-
-import AppContextMenu         from '@/components/AppContextMenu.vue'
-
-import { useTodoStore }       from '@/composables/useTodoStore.ts'
-
-const {
-  contextMenu,
-  openMenu,
-  saveToLocalStorage,
-  selectedList
-
-}                             = useTodoStore()
+const store = useTodoStore()
+const { selectedList, contextMenu, editingId, editBuffer } = toRefs(store)
 
 const newTodoText = ref('')
 
+// Fokus-Direktive, damit das Input-Feld sofort aktiv ist
+const vFocus = {
+  mounted: (el: HTMLElement) => el.focus()
+}
+
 const handleAddTodo = () => {
   if (!newTodoText.value.trim() || !selectedList.value) return
-
-  // Wir pushen direkt in das Array der selectedList - nested
   selectedList.value.todos.push({
     id: Date.now().toString(),
     text: newTodoText.value.trim(),
     isDone: false
   })
-
   newTodoText.value = ''
-  saveToLocalStorage()
+  store.saveToLocalStorage()
 }
 
-// Die Funktionen, die das Menü auslösen soll
-const handleDeleteTodo = (id: string) => {
-  if (!selectedList.value) return
-  selectedList.value.todos = selectedList.value.todos.filter(t => t.id !== id)
-  saveToLocalStorage()
-}
-
-const handleEditTodo = (todo: any) => {
-  console.log("Editieren gestartet für:", todo.text)
-  // Hier kommt gleich die startEditing Logik rein
-}
-
-// Der zentrale Handler für das Menü
 const handleTodoMenu = (e: MouseEvent, todo: any) => {
-  openMenu(e, [
+  store.openMenu(e, [
     {
       label: 'Bearbeiten',
-      action: () => handleEditTodo(todo)
+      action: () => store.startEdit(todo.id, todo.text)
     },
     {
       label: 'Löschen',
       variant: 'danger',
-      action: () => handleDeleteTodo(todo.id)
+      action: () => {
+        if (selectedList.value) {
+          selectedList.value.todos = selectedList.value.todos.filter(t => t.id !== todo.id)
+          store.saveToLocalStorage()
+        }
+      }
     }
-  ], true)
+  ])
+}
+
+const finishTodoEdit = (todo: any) => {
+  store.applyEdit((newText) => {
+    todo.text = newText
+  })
 }
 </script>
 
 <style scoped>
+/* --- Panel Layout --- */
 .todo-panel {
   flex: 1;
   display: flex;
@@ -174,10 +174,12 @@ const handleTodoMenu = (e: MouseEvent, todo: any) => {
   color: var(--text-main);
   padding-bottom: var(--spacing-m);
 }
+
 .title-row h1.is-inactive {
   text-decoration: line-through;
 }
 
+/* --- Input Sektion (Oben) --- */
 .input-section {
   margin-right: var(--spacing-l);
 }
@@ -199,21 +201,22 @@ const handleTodoMenu = (e: MouseEvent, todo: any) => {
   border-color: var(--accent-blue);
 }
 
-.is-done-text {
-  text-decoration: line-through;
-  color: var(--text-muted);
-}
-
+/* --- Todo Liste & Rows --- */
 .todo-list {
   padding-top: var(--spacing-l);
   padding-right: var(--spacing-l);
 }
 
 .todo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
   padding: var(--spacing-s) var(--spacing-m);
-  border-bottom: 1px solid #f1f5f9;
-  transition: background-color 0.2s;
   margin-top: var(--spacing-xs);
+  border-bottom: 1px solid #f1f5f9;
+  user-select: none;
+  -webkit-user-select: none;
   transition: padding-left 0.2s ease, background-color 0.2s ease;
 }
 
@@ -222,55 +225,29 @@ const handleTodoMenu = (e: MouseEvent, todo: any) => {
   padding-left: 18px;
 }
 
-body.sortable-drag-view * {
-  cursor: grabbing !important;
+/* Zone 1: Checkbox Area */
+.checkbox-area {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 32px;
 }
 
-/* Das Element, das gerade physisch bewegt wird */
-.sortable-drag {
-  cursor: grabbing !important;
-  opacity: 1;
-  background-color: #ffffff !important;
-  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
-  transform: rotate(1.5deg); /* Subtiler Effekt für das "Anheben" */
+/* Zone 2: Content Area */
+.content-area {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  margin-left: 8px; /* Kleiner Abstand zur Checkbox */
 }
 
-/* Der Platzhalter im Hintergrund */
-.sortable-ghost {
-  opacity: 0.2;
-  background-color: var(--accent-blue) !important;
-  border: 2px dashed var(--accent-blue);
-}
-
-.sortable-chosen {
-  cursor: grabbing !important;
-  transform: scale(1.02); /* Minimales Vergrößern signalisiert "gelöst" */
-  transition: transform 0.1s ease-out; /* cursor grabbing erst wenn funktionailtät auch freigeschaltet + puffer */
-}
-
-.custom-checkbox-container,
-.menu-trigger-btn {
-  cursor: default !important;
-}
-
-/* Verhindert Text-Markierung während des Wartens auf den Delay */
-.todo-row {
-  user-select: none;
-  -webkit-user-select: none;
-  display: flex;            /* Aktiviert Flexbox */
-  align-items: center;      /* Zentriert Checkbox und Icon vertikal auf einer Linie */
-  justify-content: space-between; /* Drückt die Checkbox nach links und das Icon nach ganz rechts */
-  min-height: 48px;         /* Verhindert "Hüpfen" bei unterschiedlichen Texthöhen */
-  gap: 12px;                /* Abstand zwischen Text und Icon, falls der Text sehr lang wird */
-}
-
-/* Container für die Checkbox */
+/* --- Checkbox Styling --- */
 .custom-checkbox-container {
   display: flex;
   align-items: center;
   cursor: pointer;
   position: relative;
-  user-select: none;
+  flex-shrink: 0;
 }
 
 .custom-checkbox-container input {
@@ -281,32 +258,27 @@ body.sortable-drag-view * {
   width: 0;
 }
 
-/* Das Quadrat (Checkmark) */
 .checkmark {
   height: 20px;
   width: 20px;
   background-color: #fff;
   border: 2px solid #e2e8f0;
   border-radius: 6px;
-  margin-right: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: all 0.2s ease-in-out;
 }
 
-/* Hover-Effekt auf dem Quadrat */
 .custom-checkbox-container:hover input ~ .checkmark {
   border-color: var(--accent-blue);
 }
 
-/* Wenn die Checkbox aktiv ist */
 .custom-checkbox-container input:checked ~ .checkmark {
   background-color: var(--accent-dark);
   border-color: var(--accent-dark);
 }
 
-/* Das Häkchen (ein kleiner weißer Winkel oder Punkt) */
 .checkmark:after {
   content: "";
   display: none;
@@ -318,12 +290,16 @@ body.sortable-drag-view * {
   margin-bottom: 2px;
 }
 
-/* Häkchen anzeigen, wenn gecheckt */
 .custom-checkbox-container input:checked ~ .checkmark:after {
   display: block;
 }
 
-/* Der Text */
+.is-editing-checkmark {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* --- Text & Inline Edit --- */
 .todo-text {
   font-size: 1rem;
   color: var(--text-main);
@@ -331,10 +307,24 @@ body.sortable-drag-view * {
 }
 
 .todo-text.is-done {
-  color: #94a3b8; /* Slate 400 */
+  color: #94a3b8;
   text-decoration: line-through;
 }
 
+.inline-edit-input {
+  width: 100%;
+  font-family: inherit;
+  font-size: 1rem;
+  border: none;
+  border-bottom: 2px solid var(--accent-blue);
+  background: transparent;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  color: var(--text-main);
+}
+
+/* --- Menü Button --- */
 .menu-trigger-btn {
   opacity: 0;
   background: none;
@@ -346,6 +336,7 @@ body.sortable-drag-view * {
   transition: all 0.2s;
   display: flex;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .todo-row:hover .menu-trigger-btn {
@@ -357,25 +348,15 @@ body.sortable-drag-view * {
   color: var(--text-main);
 }
 
-.todo-content {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-height: 24px; /* Verhindert vertikales Springen */
+/* --- Drag & Drop Classes --- */
+.sortable-drag {
+  opacity: 1;
+  background-color: #ffffff !important;
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
 }
 
-.inline-edit-input {
-  /* Die Checkbox ist im Edit-Mode weg, also brauchen wir den Platzhalter */
-  margin-left: 36px;
-  flex: 1;
-  font-family: inherit;
-  font-size: 1rem;
-  border: none;
-  border-bottom: 2px solid var(--accent-blue);
-  background: transparent;
-  outline: none;
-  padding: 0;
-  color: var(--text-main);
+.sortable-ghost {
+  opacity: 0.2;
+  background-color: var(--accent-blue) !important;
 }
-
 </style>
