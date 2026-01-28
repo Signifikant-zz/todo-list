@@ -30,13 +30,19 @@
                   v-if="editingId === element.id"
                   v-model="editBuffer"
                   class="sidebar-inline-edit"
+                  :class="{ 'input-error': errorId === element.id }"
                   @keyup.enter="finishListEdit(element)"
                   @blur="finishListEdit(element)"
                   @keyup.esc="store.cancelEdit()"
                   @click.stop
                   v-focus
               />
-              <span v-else class="title">{{ element.title }}</span>
+              <div v-else class="title-row">
+                <span class="title">{{ element.title }}</span>
+                <span v-if="element.isActive" class="todo-counter">
+                  {{ getTodoCount(element) }}
+                </span>
+              </div>
             </div>
 
             <button
@@ -55,7 +61,7 @@
 
     <div class="list-section">
       <div class="sidebar-header">
-        <h3>Erledigt ({{ inactiveLists?.length || 0 }})</h3>
+        <h3>Archiv ({{ inactiveLists?.length || 0 }})</h3>
       </div>
 
       <draggable
@@ -106,7 +112,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, toRefs } from 'vue'
+import { ref, onMounted, toRefs } from 'vue'
 import draggable from 'vuedraggable'
 import { useTodoStore, type TodoList } from '../composables/useTodoStore.ts'
 
@@ -118,8 +124,19 @@ const vFocus = {
 }
 
 const handleCreateList = () => {
-  const name = prompt('Name der Liste?')
-  if (name) store.addNewList(name)
+  // 1. Temporäre ID erstellen
+  const tempId = Date.now().toString();
+
+  // 2. Neue Liste direkt in den Store pushen (unten anfügen oder oben)
+  lists.value.push({
+    id: tempId,
+    title: '', // Erstmal leer
+    isActive: true,
+    todos: []
+  });
+
+  // 3. Sofort in den Editiermodus für diese ID springen
+  store.startEdit(tempId, '');
 }
 
 const handleListMenu = (e: MouseEvent, list: TodoList) => {
@@ -138,7 +155,7 @@ const handleListMenu = (e: MouseEvent, list: TodoList) => {
       action: () => {
         if (confirm(`Liste "${list.title}" wirklich löschen?`)) {
           lists.value = lists.value.filter((l: TodoList) => l.id !== list.id)
-          if (selectedListId.value === list.id) {
+          if (selectedListId.value === list.id && lists.value[0]) {
             selectedListId.value = lists.value.length > 0 ? lists.value[0].id : null
           }
           store.saveToLocalStorage()
@@ -149,10 +166,42 @@ const handleListMenu = (e: MouseEvent, list: TodoList) => {
 }
 
 const finishListEdit = (list: TodoList) => {
-  store.applyEdit((newText: string) => {
-    list.title = newText
-  })
-}
+  const trimmedText = editBuffer.value.trim();
+  const isNewList = list.title === ''; // Wenn der Titel leer war, kam sie frisch vom "+"-Button
+
+  if (trimmedText === '') {
+    if (isNewList) {
+      // Löschen, da noch nie ein Name existierte
+      lists.value = lists.value.filter(l => l.id !== list.id);
+      store.cancelEdit();
+    } else {
+      // Bestehende Liste: Fehler anzeigen & Edit NICHT beenden
+      triggerBounce(list.id);
+      // Wir setzen den Buffer zurück auf den alten Namen,
+      // damit der User nicht raten muss, was da stand
+      editBuffer.value = list.title;
+    }
+  } else {
+    // Alles okay, speichern
+    list.title = trimmedText;
+    store.applyEdit(() => {}); // Schließt den Modus
+  }
+};
+
+// Kleiner Helfer für den visuellen Effekt
+const errorId = ref<string | null>(null);
+const triggerBounce = (id: string) => {
+  errorId.value = id;
+  setTimeout(() => {
+    errorId.value = null;
+  }, 500); // Dauer der Animation
+};
+
+const getTodoCount = (list: TodoList) => {
+  const total = list.todos.length;
+  const done = list.todos.filter(t => t.isDone).length;
+  return `(${done}/${total})`;
+};
 
 onMounted(() => {
   store.loadFromLocalStorage()
@@ -249,10 +298,33 @@ onMounted(() => {
   align-items: center;
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px; /* Kleiner Abstand zwischen Name und Zähler */
+}
+
 .title {
+  flex: 1; /* Nimmt den restlichen Platz ein und schiebt den Counter nach rechts */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.todo-counter {
+  font-size: 0.75rem; /* Etwas kleiner als der Name */
+  opacity: 0.5;      /* Schön dezent */
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;    /* Verhindert, dass der Zähler zusammengedrückt wird */
+  margin-right: 4px; /* Kleiner Puffer zum Drei-Punkte-Icon */
+  font-variant-numeric: tabular-nums; /* Ziffern stehen immer untereinander */
+}
+
+.is-selected .todo-counter {
+  opacity: 0.8;
+  color: #ffffff;
 }
 
 .sidebar-inline-edit {
@@ -295,4 +367,16 @@ onMounted(() => {
   opacity: 0.5;
   background: #c8ebfb;
 }
+
+.input-error {
+  border-bottom: 2px solid var(--brand-danger, #ef4444) !important;
+  animation: bounce 0.4s ease;
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
 </style>
