@@ -20,9 +20,13 @@ export interface ContextMenuOption {
   variant?: 'danger' | 'default';
 }
 
-// Globaler State (außerhalb der Funktion für Persistenz)
+// Globaler State
 const lists = ref<TodoList[]>([])
 const selectedListId = ref<string | null>(null)
+
+// Initialisierung der Expands direkt aus dem LocalStorage
+const isArchiveExpanded = ref(localStorage.getItem('archive_expanded') !== 'false');
+const isActiveExpanded = ref(localStorage.getItem('active_lists_expanded') !== 'false');
 
 export const contextMenu = ref({
   show: false,
@@ -38,13 +42,11 @@ export function useTodoStore() {
 
   // --- COMPUTED PROPERTIES ---
 
-  /// Getter & Setter für Aktive Listen
+  // Getter & Setter für Aktive Listen
   const activeLists = computed({
     get: () => lists.value.filter(l => l.isActive),
     set: (newList) => {
-      // Wir markieren alle Listen in diesem neuen Array als AKTIV
       newList.forEach(l => l.isActive = true);
-
       const inactive = lists.value.filter(l => !l.isActive);
       lists.value = [...newList, ...inactive];
       saveToLocalStorage();
@@ -55,16 +57,13 @@ export function useTodoStore() {
   const inactiveLists = computed({
     get: () => lists.value.filter(l => !l.isActive),
     set: (newList) => {
-      // Wir markieren alle Listen in diesem neuen Array als INAKTIV
       newList.forEach(l => l.isActive = false);
-
       const active = lists.value.filter(l => l.isActive);
       lists.value = [...active, ...newList];
       saveToLocalStorage();
     }
   })
 
-  // Die aktuell ausgewählte Liste (Direkte Referenz aus dem Haupt-Array)
   const selectedList = computed(() => {
     return lists.value.find(l => l.id === selectedListId.value) || null
   })
@@ -76,16 +75,20 @@ export function useTodoStore() {
     if (selectedListId.value) {
       localStorage.setItem('selectedListId', selectedListId.value)
     }
+    // Zustände der Sidebar-Sektionen speichern
+    localStorage.setItem('archive_expanded', isArchiveExpanded.value.toString());
+    localStorage.setItem('active_lists_expanded', isActiveExpanded.value.toString());
   }
 
   const loadFromLocalStorage = () => {
     const savedLists = localStorage.getItem('todo-app-lists')
     const lastId = localStorage.getItem('selectedListId')
+    const savedArchiveExpanded = localStorage.getItem('archive_expanded')
+    const savedActiveExpanded = localStorage.getItem('active_lists_expanded')
 
     if (savedLists) {
       lists.value = JSON.parse(savedLists)
     } else {
-      // Fallback/Initialisierung, falls gar keine Daten da sind
       lists.value = []
     }
 
@@ -94,6 +97,10 @@ export function useTodoStore() {
     } else if (lists.value.length > 0 && lists.value[0]) {
       selectedListId.value = lists.value[0].id
     }
+
+    // Zustände wiederherstellen (Standard ist true)
+    isArchiveExpanded.value = savedArchiveExpanded !== 'false'
+    isActiveExpanded.value = savedActiveExpanded !== 'false'
   }
 
   const addNewList = (title: string) => {
@@ -133,7 +140,6 @@ export function useTodoStore() {
     editBuffer.value = ''
   }
 
-  // Diese Funktion übernimmt das Speichern für ALLES (Todo oder Liste)
   const applyEdit = (callback: (newText: string) => void) => {
     const trimmed = editBuffer.value.trim()
     if (trimmed) {
@@ -143,8 +149,18 @@ export function useTodoStore() {
     cancelEdit()
   }
 
+  const toggleArchive = () => {
+    isArchiveExpanded.value = !isArchiveExpanded.value;
+    saveToLocalStorage();
+  };
+
+  const toggleActiveLists = () => {
+    isActiveExpanded.value = !isActiveExpanded.value;
+    saveToLocalStorage();
+  };
+
   return {
-    lists, // Das Haupt-Array
+    lists,
     activeLists,
     inactiveLists,
     selectedListId,
@@ -159,6 +175,10 @@ export function useTodoStore() {
     editBuffer,
     startEdit,
     cancelEdit,
-    applyEdit
+    applyEdit,
+    isArchiveExpanded,
+    toggleArchive,
+    isActiveExpanded,
+    toggleActiveLists
   }
 }

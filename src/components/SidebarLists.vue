@@ -1,382 +1,281 @@
 <template>
-  <div class="sidebar-wrapper">
-    <div class="list-section">
-      <div class="sidebar-header">
-        <h3>ToDo Listen ({{ activeLists?.length || 0 }})</h3>
-        <button @click="handleCreateList" class="add-btn">+</button>
-      </div>
-
+  <div class="sidebar-layout-wrapper" ref="sidebarRef" :class="{ 'is-resizing-active': isResizingH }">
+    <section
+        class="list-section active-pane"
+        :class="{ 'is-collapsed-pane': !isActiveExpanded, 'no-transition': isResizingH }"
+        :style="isActiveExpanded
+          ? (isArchiveExpanded ? { flex: `0 0 ${activeHeight}px` } : { flex: '1 1 0%' })
+          : { flex: '0 0 64px' }"
+    >
       <draggable
           v-model="activeLists"
           group="lists-group"
           item-key="id"
-          handle=".drag-handle"
+          :handle="isActiveExpanded ? '.drag-handle' : 'none'"
+          :draggable="isActiveExpanded ? '.list-item' : 'none'"
+          :move="checkMove"
+          :force-fallback="true"
+          :fallback-on-body="true"
+          :animation="200"
           ghost-class="ghost"
-          class="drag-area"
+          class="drag-container-flex"
           filter=".sidebar-inline-edit"
           :prevent-on-filter="false"
+          @start="onDragStart"
+          @end="onDragEnd"
+          @change="onDragChange"
       >
+        <template #header>
+          <div
+              class="sidebar-header active-header no-drag"
+              @click="toggleActiveLists"
+              :class="{ 'is-locked': isSelectedInActive && isActiveExpanded }"
+          >
+            <h3>
+              <span class="chevron" :class="{ 'is-rotated': isActiveExpanded }">▶</span>
+              ToDo Listen ({{ activeLists?.length || 0 }})
+            </h3>
+            <button @click.stop="handleCreateList" class="add-btn">+</button>
+          </div>
+        </template>
+
         <template #item="{ element }">
           <div
+              v-show="isActiveExpanded"
               class="list-item"
               :class="{ 'is-selected': selectedListId === element.id }"
               @click="store.selectList(element.id)"
               @contextmenu.prevent="handleListMenu($event, element)"
           >
             <span class="drag-handle">⠿</span>
-
             <div class="title-container">
-              <input
-                  v-if="editingId === element.id"
-                  v-model="editBuffer"
-                  class="sidebar-inline-edit"
-                  :class="{ 'input-error': errorId === element.id }"
-                  @keyup.enter="finishListEdit(element)"
-                  @blur="finishListEdit(element)"
-                  @keyup.esc="store.cancelEdit()"
-                  @click.stop
-                  v-focus
-              />
+              <input v-if="editingId === element.id" v-model="editBuffer" class="sidebar-inline-edit" @blur="finishListEdit(element)" @keyup.enter="finishListEdit(element)" v-focus />
               <div v-else class="title-row">
                 <span class="title">{{ element.title }}</span>
-                <span v-if="element.isActive" class="todo-counter">
-                  {{ getTodoCount(element) }}
-                </span>
+                <span class="todo-counter">{{ getTodoCount(element) }}</span>
               </div>
             </div>
-
-            <button
-                v-if="editingId !== element.id"
-                class="menu-trigger"
-                @click.stop="handleListMenu($event, element)"
-            >
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
-              </svg>
-            </button>
           </div>
         </template>
+        <template #footer>
+          <div v-if="!isActiveExpanded || activeLists.length === 0" class="drop-placeholder"></div>
+        </template>
       </draggable>
-    </div>
+    </section>
 
-    <div class="list-section">
-      <div class="sidebar-header">
-        <h3>Archiv ({{ inactiveLists?.length || 0 }})</h3>
-      </div>
+    <div v-if="isActiveExpanded && isArchiveExpanded" class="resizer-h" @mousedown="startResizeH"></div>
 
+    <section
+        class="list-section archive-pane"
+        :class="{ 'is-collapsed-pane': !isArchiveExpanded, 'no-transition': isResizingH }"
+        :style="isArchiveExpanded ? { flex: '1 1 0%' } : { flex: '0 0 64px' }"
+    >
       <draggable
           v-model="inactiveLists"
           group="lists-group"
           item-key="id"
-          handle=".drag-handle"
+          :handle="isArchiveExpanded ? '.drag-handle' : 'none'"
+          :draggable="isArchiveExpanded ? '.list-item' : 'none'"
+          :move="checkMove"
+          :force-fallback="true"
+          :fallback-on-body="true"
+          :animation="200"
           ghost-class="ghost"
-          class="drag-area"
-          filter=".sidebar-inline-edit"
-          :prevent-on-filter="false"
+          class="drag-container-flex"
+          @start="onDragStart"
+          @end="onDragEnd"
+          @change="onDragChange"
       >
-        <template #item="{ element }">
+        <template #header>
           <div
-              class="list-item is-done"
-              :class="{ 'is-selected': selectedListId === element.id }"
-              @click="store.selectList(element.id)"
-              @contextmenu.prevent="handleListMenu($event, element)"
+              class="sidebar-header archive-header no-drag"
+              @click="toggleArchive"
+              :class="{ 'is-locked': isSelectedInArchive && isArchiveExpanded }"
           >
+            <h3>
+              <span class="chevron" :class="{ 'is-rotated': isArchiveExpanded }">▶</span>
+              Archiv ({{ inactiveLists?.length || 0 }})
+            </h3>
+          </div>
+        </template>
+
+        <template #item="{ element }">
+          <div v-show="isArchiveExpanded" class="list-item is-done" :class="{ 'is-selected': selectedListId === element.id }" @click="store.selectList(element.id)" @contextmenu.prevent="handleListMenu($event, element)">
             <span class="drag-handle">⠿</span>
-            <div class="title-container">
-              <input
-                  v-if="editingId === element.id"
-                  v-model="editBuffer"
-                  class="sidebar-inline-edit"
-                  @keyup.enter="finishListEdit(element)"
-                  @blur="finishListEdit(element)"
-                  @keyup.esc="store.cancelEdit()"
-                  @click.stop
-                  v-focus
-              />
-              <span v-else class="title">{{ element.title }}</span>
-            </div>
-            <button
-                v-if="editingId !== element.id"
-                class="menu-trigger"
-                @click.stop="handleListMenu($event, element)"
-            >
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
-              </svg>
+            <div class="title-container"><span class="title">{{ element.title }}</span></div>
+            <button class="menu-trigger" @click.stop="handleListMenu($event, element)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>
             </button>
           </div>
         </template>
+        <template #footer>
+          <div v-if="!isArchiveExpanded || inactiveLists.length === 0" class="drop-placeholder"></div>
+        </template>
       </draggable>
-    </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, toRefs } from 'vue'
+import { ref, onMounted, onUnmounted, toRefs, useTemplateRef, computed } from 'vue'
 import draggable from 'vuedraggable'
 import { useTodoStore, type TodoList } from '../composables/useTodoStore.ts'
 
 const store = useTodoStore()
-const { activeLists, inactiveLists, selectedListId, editingId, editBuffer, lists } = toRefs(store)
+const { activeLists, inactiveLists, selectedListId, editingId, editBuffer, lists, isArchiveExpanded, isActiveExpanded } = toRefs(store)
 
-const vFocus = {
-  mounted: (el: HTMLElement) => el.focus()
+const sidebarRef = useTemplateRef<HTMLElement>('sidebarRef')
+const activeHeight = ref(350)
+const isResizingH = ref(false)
+
+// --- FIX: Textmarkierung während Drag verhindern ---
+const onDragStart = () => {
+  document.body.classList.add('is-dragging-active');
+};
+const onDragEnd = () => {
+  document.body.classList.remove('is-dragging-active');
+};
+
+const isSelectedInActive = computed(() => activeLists.value?.some(l => l.id === selectedListId.value))
+const isSelectedInArchive = computed(() => inactiveLists.value?.some(l => l.id === selectedListId.value))
+
+const toggleActiveLists = () => {
+  if (isActiveExpanded.value && isSelectedInActive.value) return;
+  isActiveExpanded.value = !isActiveExpanded.value;
+  if (!isActiveExpanded.value && !isArchiveExpanded.value) isArchiveExpanded.value = true;
+};
+
+const toggleArchive = () => {
+  if (isArchiveExpanded.value && isSelectedInArchive.value) return;
+  isArchiveExpanded.value = !isArchiveExpanded.value;
+  if (!isArchiveExpanded.value && !isActiveExpanded.value) isActiveExpanded.value = true;
+};
+
+const checkMove = (evt: any) => !evt.relatedContext.element?.classList?.contains('no-drag');
+
+const startResizeH = () => {
+  isResizingH.value = true;
+  document.addEventListener('mousemove', onMouseMoveH);
+  document.addEventListener('mouseup', stopResizeH);
+  document.body.style.userSelect = 'none';
+  document.body.style.cursor = 'row-resize';
 }
 
+const onMouseMoveH = (e: MouseEvent) => {
+  if (!isResizingH.value || !sidebarRef.value) return
+  const rect = sidebarRef.value.getBoundingClientRect()
+  activeHeight.value = Math.min(Math.max(200, e.clientY - rect.top), rect.height - 60)
+}
+
+const stopResizeH = () => {
+  isResizingH.value = false
+  localStorage.setItem('sidebarActiveHeight', activeHeight.value.toString())
+  document.removeEventListener('mousemove', onMouseMoveH)
+  document.removeEventListener('mouseup', stopResizeH)
+  document.body.style.userSelect = ''
+  document.body.style.cursor = ''
+}
+
+const vFocus = { mounted: (el: HTMLElement) => el.focus() }
 const handleCreateList = () => {
-  // 1. Temporäre ID erstellen
-  const tempId = Date.now().toString();
+  if (!isActiveExpanded.value) toggleActiveLists()
+  const tempId = Date.now().toString()
+  lists.value.push({ id: tempId, title: '', isActive: true, todos: [] })
+  store.startEdit(tempId, '')
+}
 
-  // 2. Neue Liste direkt in den Store pushen (unten anfügen oder oben)
-  lists.value.push({
-    id: tempId,
-    title: '', // Erstmal leer
-    isActive: true,
-    todos: []
-  });
+const finishListEdit = (list: TodoList) => {
+  const text = editBuffer.value.trim()
+  if (!text) {
+    if (list.title === '') lists.value = lists.value.filter(l => l.id !== list.id)
+    store.cancelEdit()
+  } else {
+    list.title = text; store.applyEdit(() => {})
+  }
+}
 
-  // 3. Sofort in den Editiermodus für diese ID springen
-  store.startEdit(tempId, '');
+const getTodoCount = (list: TodoList) => `(${list.todos.filter(t => t.isDone).length}/${list.todos.length})`
+
+const onDragChange = (event: any) => {
+  if (event.added) {
+    const list = event.added.element as TodoList
+    list.isActive = !inactiveLists.value.some(l => l.id === list.id)
+    if (list.id === selectedListId.value) {
+      if (list.isActive) isActiveExpanded.value = true;
+      else isArchiveExpanded.value = true;
+    }
+    store.saveToLocalStorage()
+  }
 }
 
 const handleListMenu = (e: MouseEvent, list: TodoList) => {
   store.openMenu(e, [
     { label: 'Umbenennen', action: () => store.startEdit(list.id, list.title) },
-    {
-      label: list.isActive ? 'Archivieren' : 'Reaktivieren',
-      action: () => {
-        list.isActive = !list.isActive
-        store.saveToLocalStorage()
-      }
-    },
-    {
-      label: 'Löschen',
-      variant: 'danger',
-      action: () => {
-        if (confirm(`Liste "${list.title}" wirklich löschen?`)) {
-          lists.value = lists.value.filter((l: TodoList) => l.id !== list.id)
-          if (selectedListId.value === list.id && lists.value[0]) {
-            selectedListId.value = lists.value.length > 0 ? lists.value[0].id : null
-          }
-          store.saveToLocalStorage()
-        }
-      }
-    }
+    { label: list.isActive ? 'Archivieren' : 'Reaktivieren', action: () => { list.isActive = !list.isActive; store.saveToLocalStorage() } },
+    { label: 'Löschen', variant: 'danger', action: () => { if(confirm(`Löschen?`)) { lists.value = lists.value.filter(l => l.id !== list.id); store.saveToLocalStorage() } } }
   ])
 }
 
-const finishListEdit = (list: TodoList) => {
-  const trimmedText = editBuffer.value.trim();
-  const isNewList = list.title === ''; // Wenn der Titel leer war, kam sie frisch vom "+"-Button
-
-  if (trimmedText === '') {
-    if (isNewList) {
-      // Löschen, da noch nie ein Name existierte
-      lists.value = lists.value.filter(l => l.id !== list.id);
-      store.cancelEdit();
-    } else {
-      // Bestehende Liste: Fehler anzeigen & Edit NICHT beenden
-      triggerBounce(list.id);
-      // Wir setzen den Buffer zurück auf den alten Namen,
-      // damit der User nicht raten muss, was da stand
-      editBuffer.value = list.title;
-    }
-  } else {
-    // Alles okay, speichern
-    list.title = trimmedText;
-    store.applyEdit(() => {}); // Schließt den Modus
-  }
-};
-
-// Kleiner Helfer für den visuellen Effekt
-const errorId = ref<string | null>(null);
-const triggerBounce = (id: string) => {
-  errorId.value = id;
-  setTimeout(() => {
-    errorId.value = null;
-  }, 500); // Dauer der Animation
-};
-
-const getTodoCount = (list: TodoList) => {
-  const total = list.todos.length;
-  const done = list.todos.filter(t => t.isDone).length;
-  return `(${done}/${total})`;
-};
-
 onMounted(() => {
   store.loadFromLocalStorage()
+  const saved = localStorage.getItem('sidebarActiveHeight')
+  if (saved) activeHeight.value = Number(saved)
+  if (isSelectedInActive.value) isActiveExpanded.value = true
+  else if (isSelectedInArchive.value) isArchiveExpanded.value = true
+  if (!isActiveExpanded.value && !isArchiveExpanded.value) isActiveExpanded.value = true
+})
+
+onUnmounted(() => {
+  document.removeEventListener('mousemove', onMouseMoveH)
+  document.removeEventListener('mouseup', stopResizeH)
 })
 </script>
 
 <style scoped>
-/* DEIN ORIGINALES STYLING */
-.sidebar-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  padding: 10px;
-  height: 100%;
+.sidebar-layout-wrapper { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg-sidebar); }
+.list-section { display: flex; flex-direction: column; min-height: 0; transition: flex 0.5s ease, background-color 0.5s ease; position: relative; overflow: hidden; }
+.no-transition { transition: none !important; }
+
+.drag-container-flex {
+  flex: 1; display: flex; flex-direction: column; min-height: 0;
+  border-radius: 8px; margin: 0 4px; border: 2px dashed transparent;
+  transition: background-color 0.2s ease; overflow-y: auto;
 }
 
-.sidebar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.5rem;
-}
+.is-collapsed-pane .drag-container-flex { overflow: hidden !important; }
+.is-collapsed-pane .drag-container-flex:has(.ghost) { background-color: var(--accent-hover); border-color: rgba(59, 130, 246, 0.4); }
+.list-section:not(.is-collapsed-pane) .drag-container-flex { border-color: transparent; background-color: transparent; }
+.is-collapsed-pane { overflow: visible; }
+.sidebar-header { display: flex; justify-content: space-between; align-items: center; padding: 15px 14px 10px 14px; flex-shrink: 0; cursor: pointer; }
+.sidebar-header h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-main); margin: 0; display: flex; align-items: center; }
+.sidebar-header.is-locked { cursor: default; }
+.sidebar-header.is-locked .chevron { opacity: 0.2; }
+.resizer-h { flex: 0 0 8px; cursor: row-resize; height: 8px; background: var(--bg2); z-index: 10; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); }
+.resizer-h:hover, .resizer-h.is-resizing { background: var(--accent-blue); }
+.list-item { display: flex; align-items: center; padding: 12px; background: var(--bg-main); margin-bottom: 6px; border-radius: 6px; border: 1px solid var(--border-color); cursor: pointer; }
+.list-item:hover { background: var(--accent-hover); }
+.list-item.is-selected { background-color: var(--accent-dark); border-color: var(--accent-dark); color: #ffffff; }
 
-.drag-area {
-  min-height: 40px;
-}
+.is-collapsed-pane .drag-container-flex :deep(.ghost) { display: none !important; }
+.ghost { opacity: 0.4; background: var(--accent-blue) !important; border: 1px dashed var(--accent-dark) !important; border-radius: 6px; }
 
-.list-item {
-  display: flex;
-  align-items: center;
-  padding: 12px;
-  background: var(--bg-main);
-  margin-bottom: 6px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  min-height: 48px;
-}
+.drag-handle { cursor: grab; margin-right: 12px; color: #ccc; flex-shrink: 0; }
+.menu-trigger { opacity: 0; background: none; border: none; cursor: pointer; color: inherit; transition: opacity 0.2s; }
+.list-item:hover .menu-trigger { opacity: 1; }
+.title-container { flex: 1; min-width: 0; display: flex; align-items: center; }
+.title-row { display: flex; align-items: center; width: 100%; gap: 8px; }
+.title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.todo-counter { font-size: 0.75rem; opacity: 0.5; }
+.add-btn { background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 4px; width: 28px; height: 28px; cursor: pointer; }
+.chevron { display: inline-block; transition: transform 0.2s; margin-right: 8px; font-size: 0.7rem; }
+.chevron.is-rotated { transform: rotate(90deg); }
+.drop-placeholder { min-height: 20px; flex: 1; }
+</style>
 
-.list-item:hover {
-  background: var(--accent-hover);
+<style>
+/* Diese Regel muss global sein, damit sie auf den Body wirkt */
+body.is-dragging-active {
+  user-select: none !important;
+  -webkit-user-select: none;
 }
-
-.list-item.is-selected {
-  background-color: var(--accent-dark);
-  border-color: var(--accent-dark);
-  color: #ffffff;
-  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
-  transform: scale(1.02);
-}
-
-.is-done {
-  background: #f3f4f6;
-  color: #9ca3af;
-}
-
-.is-done .title {
-  text-decoration: line-through;
-}
-
-/* DRAG HANDLE & MENU TRIGGER */
-.drag-handle {
-  cursor: grab;
-  margin-right: 12px;
-  color: #ccc;
-  user-select: none;
-  flex-shrink: 0;
-}
-
-.menu-trigger {
-  opacity: 0;
-  background: none;
-  border: none;
-  padding: 4px;
-  cursor: pointer;
-  color: inherit; /* Nimmt Weiß bei Selektion, Grau sonst */
-  display: flex;
-  align-items: center;
-  border-radius: 4px;
-  flex-shrink: 0;
-  transition: opacity 0.2s;
-}
-
-.list-item:hover .menu-trigger {
-  opacity: 1;
-}
-
-/* CONTENT ZONE */
-.title-container {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-}
-
-.title-row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  gap: 8px; /* Kleiner Abstand zwischen Name und Zähler */
-}
-
-.title {
-  flex: 1; /* Nimmt den restlichen Platz ein und schiebt den Counter nach rechts */
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.todo-counter {
-  font-size: 0.75rem; /* Etwas kleiner als der Name */
-  opacity: 0.5;      /* Schön dezent */
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  flex-shrink: 0;    /* Verhindert, dass der Zähler zusammengedrückt wird */
-  margin-right: 4px; /* Kleiner Puffer zum Drei-Punkte-Icon */
-  font-variant-numeric: tabular-nums; /* Ziffern stehen immer untereinander */
-}
-
-.is-selected .todo-counter {
-  opacity: 0.8;
-  color: #ffffff;
-}
-
-.sidebar-inline-edit {
-  width: 100%;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--accent-blue);
-  color: inherit;
-  font-family: inherit;
-  font-size: inherit;
-  outline: none;
-  padding: 0;
-}
-
-.is-selected .sidebar-inline-edit {
-  border-bottom-color: white;
-}
-
-/* PLUS BUTTON ORIGINAL */
-.add-btn {
-  background: var(--bg-main);
-  font-size: 1.2rem;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  width: 30px;
-  height: 30px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.add-btn:hover {
-  background: var(--accent-dark);
-  color: #fff;
-}
-
-.ghost {
-  opacity: 0.5;
-  background: #c8ebfb;
-}
-
-.input-error {
-  border-bottom: 2px solid var(--brand-danger, #ef4444) !important;
-  animation: bounce 0.4s ease;
-}
-
-@keyframes bounce {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-3px); }
-  75% { transform: translateX(3px); }
-}
-
 </style>
