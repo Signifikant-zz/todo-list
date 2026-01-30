@@ -22,6 +22,8 @@
           group="nested-todos"
           item-key="id"
           handle=".todo-row"
+          :swap-threshold="0.7"
+          :invert-swap="true"
           :animation="200"
           ghost-class="sortable-ghost"
           @start="store.setDragging(true)"

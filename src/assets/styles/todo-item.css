@@ -1,126 +1,136 @@
-/* --- BASIS-STIL (Dein stabiler Stand) --- */
+/* --- 1. VARIABLE DEFINITION (Zentrale Steuerung) --- */
+:root {
+    --gap-main: 16px; /* Abstand auf der Hauptebene */
+    --gap-sub: 8px;   /* Symmetrischer Abstand für alle Kind-Beziehungen */
+}
+
+/* --- 2. HAUPTEBENE --- */
+
+/* Nur Container auf der obersten Ebene erhalten den großen Abstand */
+.todo-list > div > .todo-item-container {
+    padding-bottom: var(--gap-main);
+    margin: 0;
+    position: relative;
+}
+
 .todo-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     min-height: 48px;
     padding: var(--spacing-s) var(--spacing-m);
     background-color: #fcfcfc;
     border-bottom: 1px solid var(--border-light);
     border-radius: 8px;
     position: relative;
-    z-index: 10;
+    z-index: 2;
 }
 
-.todo-item-container {
-    margin-bottom: var(--item-gap, 4px);
-    position: relative;
-}
+/* --- 3. SUB-TODO LOGIK (Die symmetrische Lösung) --- */
 
-.todo-row:hover {
-    background-color: var(--accent-hover) !important;
-}
-
-/* --- SUB-TODO BLOCK-LOGIK --- */
 .sub-todos-wrapper {
     margin-left: 44px;
-    margin-top: -4px; /* Übergang von Elternelement zu Kind (funktioniert bereits) */
-    min-height: 4px;
+    margin-top: 0;
+
+    /* ABSTAND PARENT -> 1. CHILD:
+       Durch padding-top wird genau die gewünschte Lücke erzeugt. */
+    padding-top: var(--gap-sub);
+
+    min-height: var(--gap-sub);
     position: relative;
-    overflow: visible !important;
-    --item-gap: 0px;
+    z-index: 1;
+}
+
+/* ABSTAND CHILD -> CHILD:
+   Wir überschreiben das Padding für alle verschachtelten Container.
+   Dadurch ist dieser Abstand nun identisch mit dem padding-top oben. */
+.sub-todos-wrapper .todo-item-container {
+    padding-bottom: var(--gap-sub) !important;
 }
 
 .sub-todos-wrapper .todo-row {
     min-height: 36px;
     background-color: var(--bg-sidebar);
-    /* Alle inneren Ecken hart machen, um "Kerben" zu vermeiden */
-    border-radius: 0;
+    border-radius: 6px;
+    border-bottom: 1px solid #edf2f7;
 }
 
-/* --- DER SIBLING-FIX (Übergang zwischen Kindern auf einer Ebene) --- */
-/* Wir lassen jedes Geschwisterkind um 1px nach oben rücken.
-   Dadurch überlappen die Borders exakt und der "dunkle Strich" verschwindet. */
-.sub-todos-wrapper :deep(.todo-item-container + .todo-item-container) {
-    margin-top: -1px !important;
+/* --- 4. DESIGN-CLEANUP (Dein Look) --- */
+
+.checkbox-area {
+    width: 32px;
+    display: flex;
+    align-items: center;
+    border: none !important;
 }
 
-/* --- ECKEN-FINISH (Für den sauberen Block) --- */
-/* Nur die äußeren Ecken des gesamten Blocks abrunden */
-.sub-todos-wrapper > div > .todo-item-container:first-child .todo-row {
-    border-radius: 8px 8px 0 0;
+.content-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    margin-left: 8px;
+    justify-content: flex-start;
 }
 
-.sub-todos-wrapper > div > .todo-item-container:last-child .todo-row {
-    border-radius: 0 0 8px 8px;
+.todo-text {
+    font-size: 1rem;
+    color: var(--text-main);
+    line-height: 1.2;
 }
 
-/* Wenn es nur ein Kind ist, wieder rundherum */
-.sub-todos-wrapper > div > .todo-item-container:only-child .todo-row {
-    border-radius: 8px;
-}
-
-/* --- PFEIL-LOGIK (Unverändert) --- */
-.sub-todos-wrapper::before {
-    content: "↳";
-    position: absolute;
-    left: -24px;
-    top: 2px;
-    color: var(--accent-blue);
-    font-size: 1.2rem;
-    font-weight: bold;
+.menu-trigger-btn {
     opacity: 0;
-    pointer-events: none;
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    cursor: pointer;
 }
 
-.is-dragging .todo-item-container:hover > .sub-todos-wrapper::before {
-    opacity: 0.2;
+.todo-row:hover .menu-trigger-btn {
+    opacity: 0.6;
 }
 
-.sub-todos-wrapper:has(> div > .sortable-ghost)::before {
-    opacity: 1 !important;
-}
+/* --- 5. GHOST & STABILITÄT --- */
 
-/* --- GHOST (PLATZHALTER) --- */
 .sortable-ghost {
     background-color: var(--accent-blue) !important;
     opacity: 0.2 !important;
-    border: none !important;
-    pointer-events: none !important;
-}
-
-.sub-todos-wrapper .sortable-ghost {
-    margin-bottom: 0 !important;
-    border-radius: 0;
+    border-radius: 8px;
 }
 
 .sortable-ghost > * {
     visibility: hidden !important;
 }
 
-/* --- DRAG-STATUS --- */
+/* Ghost Maße müssen exakt die Geometrie spiegeln */
+.todo-list > div > .sortable-ghost {
+    height: 48px !important;
+    margin-bottom: var(--gap-main) !important;
+}
+
+.sub-todos-wrapper .sortable-ghost {
+    height: 36px !important;
+    margin-bottom: var(--gap-sub) !important;
+}
+
+/* --- 6. DRAG-HANDLING --- */
+
 .is-dragging .todo-row {
     pointer-events: none !important;
 }
-.is-dragging .todo-item-container {
-    pointer-events: auto;
+
+.sub-todos-wrapper::before {
+    content: "↳";
+    position: absolute;
+    left: -22px;
+    /* Der Pfeil sitzt nun optisch passend im padding-top Bereich */
+    top: var(--gap-sub);
+    color: var(--accent-blue);
+    font-size: 1.2rem;
+    font-weight: bold;
+    opacity: 0;
 }
 
-/* --- UI ELEMENTE (Checkboxes & Text unverändert) --- */
-.checkbox-area { width: 32px; display: flex; align-items: center; }
-.custom-checkbox-container input { position: absolute; opacity: 0; width: 0; height: 0; }
-.checkmark {
-    height: 20px; width: 20px; background-color: #fff;
-    border: 2px solid var(--border-light); border-radius: 6px;
-    display: flex; align-items: center; justify-content: center;
+.sub-todos-wrapper:has(> div > .sortable-ghost)::before {
+    opacity: 1 !important;
 }
-.sub-todos-wrapper .checkmark { height: 17px; width: 17px; }
-.custom-checkbox-container input:checked ~ .checkmark { background-color: var(--accent-blue); }
-.checkmark:after { content: ""; display: none; width: 4px; height: 8px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.custom-checkbox-container input:checked ~ .checkmark:after { display: block; }
-
-.content-area { flex: 1; display: flex; align-items: center; margin-left: 8px; }
-.todo-text { font-size: 1rem; color: var(--text-main); line-height: 1.2; }
-.todo-text.is-done { color: var(--text-muted); text-decoration: line-through; }
-.menu-trigger-btn { opacity: 0; background: none; border: none; cursor: pointer; padding: 4px; }
-.todo-row:hover .menu-trigger-btn { opacity: 0.6; }
