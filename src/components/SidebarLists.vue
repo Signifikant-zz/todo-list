@@ -55,6 +55,11 @@
                 <span class="todo-counter">{{ getTodoCount(element) }}</span>
               </div>
             </div>
+            <button v-if="editingId !== element.id" class="menu-trigger" @click.stop="handleListMenu($event, element)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+              </svg>
+            </button>
           </div>
         </template>
         <template #footer>
@@ -63,7 +68,12 @@
       </draggable>
     </section>
 
-    <div v-if="isActiveExpanded && isArchiveExpanded" class="resizer-h" @mousedown="startResizeH"></div>
+    <div
+        v-if="isActiveExpanded && isArchiveExpanded"
+        class="resizer-h"
+        :class="{ 'is-resizing': isResizingH }"
+        @mousedown="startResizeH"
+    ></div>
 
     <section
         class="list-section archive-pane"
@@ -104,7 +114,9 @@
             <span class="drag-handle">⠿</span>
             <div class="title-container"><span class="title">{{ element.title }}</span></div>
             <button class="menu-trigger" @click.stop="handleListMenu($event, element)">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+              </svg>
             </button>
           </div>
         </template>
@@ -117,24 +129,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, toRefs, useTemplateRef, computed } from 'vue'
+import { ref, onMounted, onUnmounted, useTemplateRef, computed } from 'vue'
 import draggable from 'vuedraggable'
 import { useTodoStore, type TodoList } from '../composables/useTodoStore.ts'
 
 const store = useTodoStore()
-const { activeLists, inactiveLists, selectedListId, editingId, editBuffer, lists, isArchiveExpanded, isActiveExpanded } = toRefs(store)
+// Einfach direkt destrukturieren, da es jetzt ein flaches Objekt mit Refs ist
+const { activeLists, inactiveLists, selectedListId, editingId, editBuffer, lists, isArchiveExpanded, isActiveExpanded } = store
 
 const sidebarRef = useTemplateRef<HTMLElement>('sidebarRef')
 const activeHeight = ref(350)
 const isResizingH = ref(false)
 
-// --- FIX: Textmarkierung während Drag verhindern ---
-const onDragStart = () => {
-  document.body.classList.add('is-dragging-active');
-};
-const onDragEnd = () => {
-  document.body.classList.remove('is-dragging-active');
-};
+const onDragStart = () => { document.body.classList.add('is-dragging-active'); }
+const onDragEnd = () => { document.body.classList.remove('is-dragging-active'); }
 
 const isSelectedInActive = computed(() => activeLists.value?.some(l => l.id === selectedListId.value))
 const isSelectedInArchive = computed(() => inactiveLists.value?.some(l => l.id === selectedListId.value))
@@ -212,7 +220,11 @@ const handleListMenu = (e: MouseEvent, list: TodoList) => {
   store.openMenu(e, [
     { label: 'Umbenennen', action: () => store.startEdit(list.id, list.title) },
     { label: list.isActive ? 'Archivieren' : 'Reaktivieren', action: () => { list.isActive = !list.isActive; store.saveToLocalStorage() } },
-    { label: 'Löschen', variant: 'danger', action: () => { if(confirm(`Löschen?`)) { lists.value = lists.value.filter(l => l.id !== list.id); store.saveToLocalStorage() } } }
+    {
+      label: 'Löschen',
+      variant: 'danger',
+      action: () => store.deleteWithUndo('list', list)
+    }
   ])
 }
 
@@ -250,22 +262,54 @@ onUnmounted(() => {
 .sidebar-header h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-main); margin: 0; display: flex; align-items: center; }
 .sidebar-header.is-locked { cursor: default; }
 .sidebar-header.is-locked .chevron { opacity: 0.2; }
-.resizer-h { flex: 0 0 8px; cursor: row-resize; height: 8px; background: var(--bg2); z-index: 10; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); }
-.resizer-h:hover, .resizer-h.is-resizing { background: var(--accent-blue); }
-.list-item { display: flex; align-items: center; padding: 12px; background: var(--bg-main); margin-bottom: 6px; border-radius: 6px; border: 1px solid var(--border-color); cursor: pointer; }
+
+/* RESIZER KORREKTUR */
+.resizer-h {
+  flex: 0 0 8px;
+  cursor: row-resize;
+  height: 8px;
+  background: var(--bg2);
+  z-index: 10;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.resizer-h:hover, .resizer-h.is-resizing {
+  background: var(--resizer-hover-color);
+}
+
+/* LIST ITEMS */
+.list-item { display: flex; align-items: center; padding: 12px; background: var(--bg-main); margin-bottom: 6px; border-radius: 6px; border: 1px solid var(--border-color); cursor: pointer; position: relative; }
 .list-item:hover { background: var(--accent-hover); }
+
+/* SELEKTIERTER ZUSTAND */
 .list-item.is-selected { background-color: var(--accent-dark); border-color: var(--accent-dark); color: #ffffff; }
+
+/* Counter & Icon Farbe bei Selektion anpassen */
+.list-item.is-selected .todo-counter {
+  color: #ffffff;
+  opacity: 0.85;
+}
+
+.list-item.is-selected .menu-trigger {
+  color: #ffffff;
+}
 
 .is-collapsed-pane .drag-container-flex :deep(.ghost) { display: none !important; }
 .ghost { opacity: 0.4; background: var(--accent-blue) !important; border: 1px dashed var(--accent-dark) !important; border-radius: 6px; }
 
 .drag-handle { cursor: grab; margin-right: 12px; color: #ccc; flex-shrink: 0; }
-.menu-trigger { opacity: 0; background: none; border: none; cursor: pointer; color: inherit; transition: opacity 0.2s; }
-.list-item:hover .menu-trigger { opacity: 1; }
+
+/* MENU TRIGGER */
+.menu-trigger { opacity: 0; background: none; border: none; cursor: pointer; color: inherit; transition: opacity 0.2s; flex-shrink: 0; }
+.list-item:hover .menu-trigger { opacity: 0.6; }
+.menu-trigger:hover { opacity: 1 !important; }
+
 .title-container { flex: 1; min-width: 0; display: flex; align-items: center; }
 .title-row { display: flex; align-items: center; width: 100%; gap: 8px; }
 .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.todo-counter { font-size: 0.75rem; opacity: 0.5; }
+.todo-counter { font-size: 0.75rem; opacity: 0.5; transition: color 0.2s, opacity 0.2s; }
+
 .add-btn { background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 4px; width: 28px; height: 28px; cursor: pointer; }
 .chevron { display: inline-block; transition: transform 0.2s; margin-right: 8px; font-size: 0.7rem; }
 .chevron.is-rotated { transform: rotate(90deg); }
@@ -273,9 +317,5 @@ onUnmounted(() => {
 </style>
 
 <style>
-/* Diese Regel muss global sein, damit sie auf den Body wirkt */
-body.is-dragging-active {
-  user-select: none !important;
-  -webkit-user-select: none;
-}
+body.is-dragging-active { user-select: none !important; -webkit-user-select: none; }
 </style>

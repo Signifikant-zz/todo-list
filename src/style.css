@@ -10,6 +10,8 @@
     /*--bg-context: #f1f5f9;       !* Slate 100 *!*/
     --border-color: #e2e8f0;     /* Slate 200 */
 
+    --resizer-hover-color:  #e2e8f0;
+
     /* Texte */
     --text-main: #1e293b;        /* Edles Dunkelblau-Grau (Slate 800) */
     --text-muted: #64748b;       /* Dezentes Grau für Nebeninfos (Slate 500) */

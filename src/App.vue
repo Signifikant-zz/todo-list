@@ -31,6 +31,9 @@
         <div class="panel-content">Kalender</div>
       </section>
     </div>
+
+    <UndoToast/>
+
   </div>
 </template>
 
@@ -40,6 +43,7 @@ import type { CSSProperties } from 'vue'
 
 import SidebarLists           from '@/components/SidebarLists.vue'
 import TodoPanel              from '@/components/TodoPanel.vue'
+import UndoToast              from '@/components/UndoToast.vue'
 
 // --- KONSTANTEN ---
 const LIMITS = {
@@ -273,7 +277,7 @@ const appStyle = computed<CSSProperties>(() => ({
 }
 
 .resizer:hover, .resizer.is-resizing {
-  background: #e0e0e0;
+  background: var(--resizer-hover-color);
   border-left: 1px solid #dedede;
 }
 

@@ -4,6 +4,12 @@
       <div class="title-row">
         <h1 :class="{'is-inactive': !selectedList.isActive}">
           {{ selectedList.title }}
+          <span
+              v-if="!selectedList.isActive"
+              class="hl-supplement"
+          >
+            (archiviert)
+          </span>
         </h1>
       </div>
     </header>
@@ -105,17 +111,25 @@
 </template>
 
 <script setup lang="ts">
-import { ref, toRefs } from 'vue'
+import { ref } from 'vue'
 import draggable from 'vuedraggable'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import { useTodoStore } from '@/composables/useTodoStore.ts'
 
 const store = useTodoStore()
-const { selectedList, contextMenu, editingId, editBuffer } = toRefs(store)
+
+// Destrukturierung direkt aus dem Store (OHNE toRefs)
+const {
+  selectedList,
+  contextMenu,
+  editingId,
+  editBuffer,
+  selectedListId
+} = store
 
 const newTodoText = ref('')
 
-// Fokus-Direktive, damit das Input-Feld sofort aktiv ist
+// Fokus-Direktive
 const vFocus = {
   mounted: (el: HTMLElement) => el.focus()
 }
@@ -141,9 +155,9 @@ const handleTodoMenu = (e: MouseEvent, todo: any) => {
       label: 'Löschen',
       variant: 'danger',
       action: () => {
-        if (selectedList.value) {
-          selectedList.value.todos = selectedList.value.todos.filter(t => t.id !== todo.id)
-          store.saveToLocalStorage()
+        if (selectedListId.value) {
+          // Nutzt die neue universelle Löschfunktion
+          store.deleteWithUndo('todo', todo, selectedListId.value)
         }
       }
     }
@@ -175,11 +189,18 @@ const finishTodoEdit = (todo: any) => {
   padding-bottom: var(--spacing-m);
 }
 
-.title-row h1.is-inactive {
+/*.title-row h1.is-inactive {
   text-decoration: line-through;
+}*/
+
+.title-row h1 > .hl-supplement{
+  color: var(--text-muted);
+  font-size: 1rem;
+  font-weight: normal;
 }
 
-/* --- Input Sektion (Oben) --- */
+
+/* --- Input Sektion --- */
 .input-section {
   margin-right: var(--spacing-l);
 }
@@ -225,7 +246,6 @@ const finishTodoEdit = (todo: any) => {
   padding-left: 18px;
 }
 
-/* Zone 1: Checkbox Area */
 .checkbox-area {
   display: flex;
   align-items: center;
@@ -233,12 +253,11 @@ const finishTodoEdit = (todo: any) => {
   width: 32px;
 }
 
-/* Zone 2: Content Area */
 .content-area {
   flex: 1;
   display: flex;
   align-items: center;
-  margin-left: 8px; /* Kleiner Abstand zur Checkbox */
+  margin-left: 8px;
 }
 
 /* --- Checkbox Styling --- */
@@ -348,7 +367,7 @@ const finishTodoEdit = (todo: any) => {
   color: var(--text-main);
 }
 
-/* --- Drag & Drop Classes --- */
+/* --- Drag & Drop --- */
 .sortable-drag {
   opacity: 1;
   background-color: #ffffff !important;
