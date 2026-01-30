@@ -18,6 +18,7 @@
 
     /* Akzent & Interaktion */
     --accent-blue: #3b82f6;      /* Seriöses Blau */
+    --accent-blue-rgb: 59, 130, 246; /* farbton oben in rgb */
     --accent-hover: #eff6ff;     /* Extrem dezentes Hellblau für Hover */
     --accent-dark: #2563eb;      /* Dunkleres Blau für Button-Hover */
 

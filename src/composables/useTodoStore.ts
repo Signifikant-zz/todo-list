@@ -23,19 +23,20 @@ export interface ContextMenuOption {
 }
 
 // --- GLOBAL STATE (SINGLETON) ---
-const lists = ref<TodoList[]>([]) // Alle Listen (Daten-Quelle)
-const selectedListId = ref<string | null>(null) // Aktuell gewählte Liste
-const isArchiveExpanded = ref(localStorage.getItem('archive_expanded') !== 'false') // Sidebar Archiv offen?
-const isActiveExpanded = ref(localStorage.getItem('active_lists_expanded') !== 'false') // Sidebar Aktiv offen?
-const editingId = ref<string | null>(null) // ID des Elements im Edit-Modus
-const editBuffer = ref('') // Temporärer Text beim Editieren
+// Diese Variablen existieren nur einmal in der gesamten App.
+const lists = ref<TodoList[]>([])
+const selectedListId = ref<string | null>(null)
+const isArchiveExpanded = ref(localStorage.getItem('archive_expanded') !== 'false')
+const isActiveExpanded = ref(localStorage.getItem('active_lists_expanded') !== 'false')
+const editingId = ref<string | null>(null)
+const editBuffer = ref('')
 
 // --- UNDO / DELETE STATE ---
-const showUndoToast = ref(false) // Steuert Sichtbarkeit der Undo-Bar
-const undoAction = ref<{type: 'list' | 'todo', data: any, parentId?: string, index: number} | null>(null) // Backup-Daten
-const deleteTimeout = ref<ReturnType<typeof setTimeout> | null>(null) // Handle für Lösch-Timer
+const showUndoToast = ref(false)
+const undoAction = ref<{type: 'list' | 'todo', data: any, parentId?: string, index: number} | null>(null)
+const deleteTimeout = ref<ReturnType<typeof setTimeout> | null>(null)
 
-// --- UI STATE ---
+// --- UI & DRAG STATE (GLOBAL) ---
 export const contextMenu = ref({
   show: false,
   x: 0,
@@ -43,11 +44,17 @@ export const contextMenu = ref({
   options: [] as ContextMenuOption[]
 })
 
+const isDragging = ref(false)
+const activeDropZoneId = ref<string | null>(null)
+let dropTimer: ReturnType<typeof setTimeout> | null = null
+
+/**
+ * DER STORE
+ */
 export function useTodoStore() {
 
-  // --- COMPUTED PROPERTIES (LOGIK) ---
+  // --- COMPUTED PROPERTIES ---
 
-  // Filtert aktive Listen für die Sidebar & erlaubt Drag-Reordering
   const activeLists = computed({
     get: () => lists.value.filter(l => l.isActive),
     set: (newList) => {
@@ -58,7 +65,6 @@ export function useTodoStore() {
     }
   })
 
-  // Filtert archivierte Listen für die Sidebar & erlaubt Drag-Reordering
   const inactiveLists = computed({
     get: () => lists.value.filter(l => !l.isActive),
     set: (newList) => {
@@ -69,14 +75,12 @@ export function useTodoStore() {
     }
   })
 
-  // Gibt das vollständige Objekt der aktuell gewählten Liste zurück
   const selectedList = computed(() => {
     return lists.value.find(l => l.id === selectedListId.value) || null
   })
 
-  // --- PERSISTENZ (LOCAL STORAGE) ---
+  // --- PERSISTENZ ---
 
-  // Speichert den kompletten State im Browser
   const saveToLocalStorage = () => {
     localStorage.setItem('todo-app-lists', JSON.stringify(lists.value))
     if (selectedListId.value) localStorage.setItem('selectedListId', selectedListId.value)
@@ -84,10 +88,17 @@ export function useTodoStore() {
     localStorage.setItem('active_lists_expanded', isActiveExpanded.value.toString())
   }
 
-  // Lädt Daten beim App-Start
   const loadFromLocalStorage = () => {
     const savedLists = localStorage.getItem('todo-app-lists')
-    lists.value = savedLists ? JSON.parse(savedLists) : []
+    if (savedLists) {
+      const rawLists: TodoList[] = JSON.parse(savedLists)
+      lists.value = rawLists.map(list => ({
+        ...list,
+        todos: ensureSubTodos(list.todos)
+      }))
+    } else {
+      lists.value = []
+    }
 
     const lastId = localStorage.getItem('selectedListId')
     if (lastId && lists.value.some(l => l.id === lastId)) {
@@ -97,33 +108,35 @@ export function useTodoStore() {
     }
   }
 
-  // --- ACTIONS (LISTEN-MANAGEMENT) ---
+  const ensureSubTodos = (items: any[]): TodoItem[] => {
+    return items.map(item => ({
+      ...item,
+      subTodos: Array.isArray(item.subTodos) ? ensureSubTodos(item.subTodos) : []
+    }))
+  }
 
-  // Setzt die aktive Liste
+  // --- ACTIONS ---
+
   const selectList = (id: string) => {
     selectedListId.value = id
     saveToLocalStorage()
   }
 
-  // Öffnet das Custom-Kontextmenü an Mausposition
   const openMenu = (e: MouseEvent, options: ContextMenuOption[]) => {
     e.preventDefault();
     contextMenu.value = { show: true, x: e.clientX, y: e.clientY, options };
   }
 
-  // Startet Inline-Edit (Input-Feld statt Text)
   const startEdit = (id: string, initialText: string) => {
     editingId.value = id
     editBuffer.value = initialText
   }
 
-  // Bricht Edit-Vorgang ab
   const cancelEdit = () => {
     editingId.value = null
     editBuffer.value = ''
   }
 
-  // Speichert Edit-Vorgang
   const applyEdit = (callback: (newText: string) => void) => {
     const trimmed = editBuffer.value.trim()
     if (trimmed) {
@@ -133,12 +146,32 @@ export function useTodoStore() {
     cancelEdit()
   }
 
-  // --- LÖSCH-LOGIK MIT UNDO ---
+  // --- DRAG & DROP ACTIONS ---
 
-  // Entfernt Item und zeigt Undo-Toast für 6 Sekunden
+  const setDragging = (value: boolean) => {
+    isDragging.value = value
+    // Wenn das Dragging endet, alle Zonen sofort schließen
+    if (!value) {
+      if (dropTimer) clearTimeout(dropTimer)
+      activeDropZoneId.value = null
+    }
+  }
+
+  /**
+   * Fordert die Aktivierung einer Dropzone an (mit Verzögerung).
+   * Verhindert unruhiges Layout beim schnellen Überfahren.
+   */
+  const requestDropZone = (id: string | null) => {
+    if (!isDragging.value) return;
+
+    // Keinen Timer verwenden, sofort setzen für Echtzeit-Feedback
+    activeDropZoneId.value = id;
+  }
+
+  // --- LÖSCH-LOGIK & UNTERAUFGABEN ---
+
   const deleteWithUndo = (type: 'list' | 'todo', item: any, parentId?: string) => {
-    if (deleteTimeout.value) commitDeletion() // Sofort löschen falls Timer läuft
-
+    if (deleteTimeout.value) commitDeletion()
     let targetArray = type === 'list' ? lists.value : lists.value.find(l => l.id === parentId)?.todos
     if (!targetArray) return
 
@@ -146,21 +179,17 @@ export function useTodoStore() {
     if (index !== -1) {
       undoAction.value = { type, data: JSON.parse(JSON.stringify(item)), parentId, index }
       targetArray.splice(index, 1)
-
       if (type === 'list' && selectedListId.value === item.id) selectedListId.value = null
-
       showUndoToast.value = true
       deleteTimeout.value = setTimeout(commitDeletion, 6000)
       saveToLocalStorage()
     }
   }
 
-  // Stellt gelöschtes Item aus dem Backup wieder her
   const undoDeletion = () => {
     if (!undoAction.value) return
     const { type, data, parentId, index } = undoAction.value
     let targetArray = type === 'list' ? lists.value : lists.value.find(l => l.id === parentId)?.todos
-
     if (targetArray) {
       targetArray.splice(index, 0, data)
       if (type === 'list') selectList(data.id)
@@ -169,46 +198,34 @@ export function useTodoStore() {
     }
   }
 
-  // Bricht Timer ab (Toast weg, Daten noch im Backup)
   const cancelDeletion = () => {
     if (deleteTimeout.value) clearTimeout(deleteTimeout.value)
     deleteTimeout.value = null
     showUndoToast.value = false
   }
 
-  // Schließt Vorgang ab (Backup leeren)
   const commitDeletion = () => {
     cancelDeletion()
     undoAction.value = null
   }
 
-  // --- UNTERAUFGABEN HINZUFÜGEN ---
   const addSubTodo = (parentId: string, text: string) => {
-    if (!selectedList.value) return;
-
-    // Suche das Eltern-Element (rekursiv, falls wir später mehr Ebenen wollen)
     const findAndAdd = (items: TodoItem[]): boolean => {
       for (const item of items) {
         if (item.id === parentId) {
-          if (!item.subTodos) item.subTodos = [];
-          item.subTodos.push({
-            id: Date.now().toString(),
-            text: text,
-            isDone: false,
-            subTodos: []
-          });
-          return true;
+          item.subTodos.push({ id: Date.now().toString(), text, isDone: false, subTodos: [] })
+          return true
         }
-        if (item.subTodos && findAndAdd(item.subTodos)) return true;
+        if (item.subTodos.length > 0 && findAndAdd(item.subTodos)) return true
       }
-      return false;
-    };
+      return false
+    }
+    if (selectedList.value) {
+      findAndAdd(selectedList.value.todos)
+      saveToLocalStorage()
+    }
+  }
 
-    findAndAdd(selectedList.value.todos);
-    saveToLocalStorage();
-  };
-
-  // --- STORE RÜCKGABE ---
   return {
     // State
     lists,
@@ -220,6 +237,8 @@ export function useTodoStore() {
     showUndoToast,
     undoAction,
     contextMenu,
+    isDragging,
+    activeDropZoneId,
 
     // Computed
     activeLists,
@@ -236,6 +255,9 @@ export function useTodoStore() {
     applyEdit,
     deleteWithUndo,
     undoDeletion,
-    commitDeletion
+    commitDeletion,
+    addSubTodo,
+    setDragging,
+    requestDropZone
   }
 }

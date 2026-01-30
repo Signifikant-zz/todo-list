@@ -1,0 +1,96 @@
+<template>
+  <div class="todo-item-container">
+    <div
+        class="todo-row"
+        @contextmenu.prevent="onContextMenu($event, item)"
+    >
+      <div class="checkbox-area">
+        <label class="custom-checkbox-container">
+          <input
+              type="checkbox"
+              v-model="item.isDone"
+              @change="store.saveToLocalStorage"
+          />
+          <span class="checkmark"></span>
+        </label>
+      </div>
+
+      <div class="content-area">
+        <input
+            v-if="editingId === item.id"
+            v-model="store.editBuffer"
+            class="inline-edit-input"
+            @keyup.enter="onFinishEdit"
+            @blur="onFinishEdit"
+            @keyup.esc="store.cancelEdit()"
+            v-focus
+        />
+        <span v-else class="todo-text" :class="{ 'is-done': item.isDone }">
+          {{ item.text }}
+        </span>
+      </div>
+
+      <button
+          v-if="editingId !== item.id"
+          class="menu-trigger-btn"
+          @click.stop="onContextMenu($event, item)"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="grey">
+          <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="sub-todos-wrapper">
+      <draggable
+          v-model="item.subTodos"
+          group="nested-todos"
+          item-key="id"
+          handle=".todo-row"
+          :animation="150"
+          ghost-class="sortable-ghost"
+          @start="store.setDragging(true)"
+          @end="store.setDragging(false)"
+          @change="store.saveToLocalStorage"
+      >
+        <template #item="{ element }">
+          <TodoItemRow :item="element" />
+        </template>
+      </draggable>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import draggable from 'vuedraggable'
+import { useTodoStore, type TodoItem } from '@/composables/useTodoStore'
+
+const props = defineProps<{ item: TodoItem }>()
+const store = useTodoStore()
+
+// Wir benötigen nur noch editingId und selectedListId für die Logik
+const { editingId, selectedListId } = store
+
+const vFocus = { mounted: (el: HTMLElement) => el.focus() }
+
+const onFinishEdit = () => {
+  store.applyEdit((newText) => { props.item.text = newText })
+}
+
+const onContextMenu = (e: MouseEvent, item: TodoItem) => {
+  store.openMenu(e, [
+    { label: 'Unteraufgabe hinzufügen', action: () => {
+        const title = prompt('Name:');
+        if (title) store.addSubTodo(item.id, title);
+      }},
+    { label: 'Bearbeiten', action: () => store.startEdit(item.id, item.text) },
+    { label: 'Löschen', variant: 'danger', action: () => {
+        if (selectedListId.value) store.deleteWithUndo('todo', item, selectedListId.value);
+      }}
+  ])
+}
+</script>
+
+<style scoped>
+@import "@/assets/styles/todo-item.css";
+</style>

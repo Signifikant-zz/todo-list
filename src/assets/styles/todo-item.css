@@ -1,0 +1,126 @@
+/* --- BASIS-STIL (Dein stabiler Stand) --- */
+.todo-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    padding: var(--spacing-s) var(--spacing-m);
+    background-color: #fcfcfc;
+    border-bottom: 1px solid var(--border-light);
+    border-radius: 8px;
+    position: relative;
+    z-index: 10;
+}
+
+.todo-item-container {
+    margin-bottom: var(--item-gap, 4px);
+    position: relative;
+}
+
+.todo-row:hover {
+    background-color: var(--accent-hover) !important;
+}
+
+/* --- SUB-TODO BLOCK-LOGIK --- */
+.sub-todos-wrapper {
+    margin-left: 44px;
+    margin-top: -4px; /* Übergang von Elternelement zu Kind (funktioniert bereits) */
+    min-height: 4px;
+    position: relative;
+    overflow: visible !important;
+    --item-gap: 0px;
+}
+
+.sub-todos-wrapper .todo-row {
+    min-height: 36px;
+    background-color: var(--bg-sidebar);
+    /* Alle inneren Ecken hart machen, um "Kerben" zu vermeiden */
+    border-radius: 0;
+}
+
+/* --- DER SIBLING-FIX (Übergang zwischen Kindern auf einer Ebene) --- */
+/* Wir lassen jedes Geschwisterkind um 1px nach oben rücken.
+   Dadurch überlappen die Borders exakt und der "dunkle Strich" verschwindet. */
+.sub-todos-wrapper :deep(.todo-item-container + .todo-item-container) {
+    margin-top: -1px !important;
+}
+
+/* --- ECKEN-FINISH (Für den sauberen Block) --- */
+/* Nur die äußeren Ecken des gesamten Blocks abrunden */
+.sub-todos-wrapper > div > .todo-item-container:first-child .todo-row {
+    border-radius: 8px 8px 0 0;
+}
+
+.sub-todos-wrapper > div > .todo-item-container:last-child .todo-row {
+    border-radius: 0 0 8px 8px;
+}
+
+/* Wenn es nur ein Kind ist, wieder rundherum */
+.sub-todos-wrapper > div > .todo-item-container:only-child .todo-row {
+    border-radius: 8px;
+}
+
+/* --- PFEIL-LOGIK (Unverändert) --- */
+.sub-todos-wrapper::before {
+    content: "↳";
+    position: absolute;
+    left: -24px;
+    top: 2px;
+    color: var(--accent-blue);
+    font-size: 1.2rem;
+    font-weight: bold;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.is-dragging .todo-item-container:hover > .sub-todos-wrapper::before {
+    opacity: 0.2;
+}
+
+.sub-todos-wrapper:has(> div > .sortable-ghost)::before {
+    opacity: 1 !important;
+}
+
+/* --- GHOST (PLATZHALTER) --- */
+.sortable-ghost {
+    background-color: var(--accent-blue) !important;
+    opacity: 0.2 !important;
+    border: none !important;
+    pointer-events: none !important;
+}
+
+.sub-todos-wrapper .sortable-ghost {
+    margin-bottom: 0 !important;
+    border-radius: 0;
+}
+
+.sortable-ghost > * {
+    visibility: hidden !important;
+}
+
+/* --- DRAG-STATUS --- */
+.is-dragging .todo-row {
+    pointer-events: none !important;
+}
+.is-dragging .todo-item-container {
+    pointer-events: auto;
+}
+
+/* --- UI ELEMENTE (Checkboxes & Text unverändert) --- */
+.checkbox-area { width: 32px; display: flex; align-items: center; }
+.custom-checkbox-container input { position: absolute; opacity: 0; width: 0; height: 0; }
+.checkmark {
+    height: 20px; width: 20px; background-color: #fff;
+    border: 2px solid var(--border-light); border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+}
+.sub-todos-wrapper .checkmark { height: 17px; width: 17px; }
+.custom-checkbox-container input:checked ~ .checkmark { background-color: var(--accent-blue); }
+.checkmark:after { content: ""; display: none; width: 4px; height: 8px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.custom-checkbox-container input:checked ~ .checkmark:after { display: block; }
+
+.content-area { flex: 1; display: flex; align-items: center; margin-left: 8px; }
+.todo-text { font-size: 1rem; color: var(--text-main); line-height: 1.2; }
+.todo-text.is-done { color: var(--text-muted); text-decoration: line-through; }
+.menu-trigger-btn { opacity: 0; background: none; border: none; cursor: pointer; padding: 4px; }
+.todo-row:hover .menu-trigger-btn { opacity: 0.6; }
