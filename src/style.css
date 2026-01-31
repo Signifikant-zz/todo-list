@@ -36,11 +36,16 @@
     --quinternary: #FF7474;
     --border: #dee2e6;
     --color-danger: #f44336;
+
+    /* Abstände */
     --spacing-xs: 0.25rem;
     --spacing-s: 0.5rem;
     --spacing-m: 1rem;
     --spacing-l: 1.5rem;
     --spacing-xl: 2rem;
+    --gap-main: 0.5rem;
+    --gap-sub: 0rem;
+
     --radius: 8px;
     --hover-shadow: 0 4px 12px rgba(0,0,0,0.1);
     --hover-transform: translateX(4px);

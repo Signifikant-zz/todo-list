@@ -1,5 +1,8 @@
 <template>
-  <div class="todo-item-container">
+  <div
+      class="todo-item-container"
+      :class="{ 'is-top-level': isTopLevel }"
+  >
     <div
         class="todo-row"
         @contextmenu.prevent="onContextMenu($event, item)"
@@ -56,7 +59,7 @@
           @change="store.saveToLocalStorage"
       >
         <template #item="{ element }">
-          <TodoItemRow :item="element" />
+          <TodoItemRow :item="element" :is-top-level="false" />
         </template>
       </draggable>
     </div>
@@ -67,7 +70,7 @@
 import draggable from 'vuedraggable'
 import { useTodoStore, type TodoItem } from '@/composables/useTodoStore'
 
-const props = defineProps<{ item: TodoItem }>()
+const props = defineProps<{ item: TodoItem, isTopLevel?: boolean }>()
 const store = useTodoStore()
 
 // Wir benötigen nur noch editingId und selectedListId für die Logik

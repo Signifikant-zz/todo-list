@@ -31,7 +31,7 @@
           @change="store.saveToLocalStorage"
       >
         <template #item="{ element }">
-          <TodoItemRow :item="element" />
+          <TodoItemRow :item="element" :is-top-level="true" />
         </template>
         <template #footer>
           <div style="min-height: 40px;"></div>
@@ -69,7 +69,7 @@ const handleAddTodo = () => {
 </script>
 
 <style scoped>
-@import "../assets/styles/todo-item.css";
+@import "@/assets/styles/todo-item.css";
 
 .todo-panel { flex: 1; display: flex; flex-direction: column; background: var(--bg-main); padding: var(--spacing-m) 0 0 var(--spacing-l); }
 .title-row h1 { font-size: 1.5rem; margin: 10px 0; color: var(--text-main); }
