@@ -1,136 +1,104 @@
-/* --- 1. VARIABLE DEFINITION (Zentrale Steuerung) --- */
-:root {
-    --gap-main: 16px; /* Abstand auf der Hauptebene */
-    --gap-sub: 8px;   /* Symmetrischer Abstand für alle Kind-Beziehungen */
+/* --- Basis-Layout --- */
+
+.todo-item-container {
+    margin-bottom: 8px;
+    position: relative;
+    display: block;
 }
 
-/* --- 2. HAUPTEBENE --- */
-
-/* Nur Container auf der obersten Ebene erhalten den großen Abstand */
-.todo-list > div > .todo-item-container {
-    padding-bottom: var(--gap-main);
-    margin: 0;
-    position: relative;
+/* Entfernung des Abstands für verschachtelte Elemente */
+.todo-item-container.is-sub-item {
+    margin-bottom: 0 !important;
 }
 
 .todo-row {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
     min-height: 48px;
-    padding: var(--spacing-s) var(--spacing-m);
+    padding: 8px 12px;
     background-color: #fcfcfc;
-    border-bottom: 1px solid var(--border-light);
+    border-bottom: 1px solid #e2e8f0;
     border-radius: 8px;
     position: relative;
     z-index: 2;
 }
 
-/* --- 3. SUB-TODO LOGIK (Die symmetrische Lösung) --- */
+/* --- Verschachtelung --- */
 
 .sub-todos-wrapper {
     margin-left: 44px;
-    margin-top: 0;
-
-    /* ABSTAND PARENT -> 1. CHILD:
-       Durch padding-top wird genau die gewünschte Lücke erzeugt. */
-    padding-top: var(--gap-sub);
-
-    min-height: var(--gap-sub);
     position: relative;
     z-index: 1;
 }
 
-/* ABSTAND CHILD -> CHILD:
-   Wir überschreiben das Padding für alle verschachtelten Container.
-   Dadurch ist dieser Abstand nun identisch mit dem padding-top oben. */
-.sub-todos-wrapper .todo-item-container {
-    padding-bottom: var(--gap-sub) !important;
-}
-
-.sub-todos-wrapper .todo-row {
-    min-height: 36px;
-    background-color: var(--bg-sidebar);
-    border-radius: 6px;
+.is-sub-item .todo-row {
+    min-height: 38px;
+    background-color: #f8fafc;
+    border-radius: 0;
     border-bottom: 1px solid #edf2f7;
 }
 
-/* --- 4. DESIGN-CLEANUP (Dein Look) --- */
-
-.checkbox-area {
-    width: 32px;
-    display: flex;
-    align-items: center;
-    border: none !important;
+/* Letztes Element im Block erhält Abrundung unten */
+.is-sub-item:last-child .todo-row {
+    border-radius: 0 0 8px 8px;
+    border-bottom: none;
 }
 
-.content-area {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    margin-left: 8px;
-    justify-content: flex-start;
+/* --- Drag & Drop Visualisierung --- */
+
+.sortable-ghost {
+    background-color: #3b82f6 !important;
+    opacity: 0.15 !important;
+    border-radius: 8px;
 }
 
-.todo-text {
-    font-size: 1rem;
-    color: var(--text-main);
-    line-height: 1.2;
+.sortable-ghost * {
+    visibility: hidden !important;
 }
+
+/* Platzhalter-Größen pro Ebene */
+.todo-item-container:not(.is-sub-item) > .sortable-ghost {
+    height: 48px !important;
+    margin-bottom: 8px !important;
+}
+
+.is-sub-item .sortable-ghost {
+    height: 38px !important;
+    margin-bottom: 0 !important;
+}
+
+/* --- UI-Elemente --- */
+
+.checkbox-area { width: 32px; display: flex; justify-content: center; }
+.content-area { flex: 1; margin-left: 8px; }
+.todo-text { font-size: 1rem; color: #2d3748; }
 
 .menu-trigger-btn {
     opacity: 0;
-    background: none !important;
-    border: none !important;
-    box-shadow: none !important;
+    background: transparent;
+    border: none;
     cursor: pointer;
 }
 
 .todo-row:hover .menu-trigger-btn {
-    opacity: 0.6;
+    opacity: 0.5;
 }
 
-/* --- 5. GHOST & STABILITÄT --- */
-
-.sortable-ghost {
-    background-color: var(--accent-blue) !important;
-    opacity: 0.2 !important;
-    border-radius: 8px;
-}
-
-.sortable-ghost > * {
-    visibility: hidden !important;
-}
-
-/* Ghost Maße müssen exakt die Geometrie spiegeln */
-.todo-list > div > .sortable-ghost {
-    height: 48px !important;
-    margin-bottom: var(--gap-main) !important;
-}
-
-.sub-todos-wrapper .sortable-ghost {
-    height: 36px !important;
-    margin-bottom: var(--gap-sub) !important;
-}
-
-/* --- 6. DRAG-HANDLING --- */
-
-.is-dragging .todo-row {
-    pointer-events: none !important;
-}
-
+/* Einrückungs-Indikator */
 .sub-todos-wrapper::before {
     content: "↳";
     position: absolute;
     left: -22px;
-    /* Der Pfeil sitzt nun optisch passend im padding-top Bereich */
-    top: var(--gap-sub);
-    color: var(--accent-blue);
-    font-size: 1.2rem;
+    top: 6px;
+    color: #3b82f6;
     font-weight: bold;
     opacity: 0;
 }
 
-.sub-todos-wrapper:has(> div > .sortable-ghost)::before {
-    opacity: 1 !important;
+.sub-todos-wrapper:has(.sortable-ghost)::before {
+    opacity: 1;
+}
+
+.is-dragging .todo-row {
+    pointer-events: none;
 }
