@@ -12,7 +12,8 @@
           <input
               type="checkbox"
               v-model="item.isDone"
-              @change="store.saveToLocalStorage"
+              :class="{ 'is-indeterminate': item.isIndeterminate }"
+              @change="store.handleCheckboxChange(item)"
           />
           <span class="checkmark"></span>
         </label>
@@ -90,7 +91,7 @@ const onContextMenu = (e: MouseEvent, item: TodoItem) => {
       }},
     { label: 'Bearbeiten', action: () => store.startEdit(item.id, item.text) },
     { label: 'Löschen', variant: 'danger', action: () => {
-        if (selectedListId.value) store.deleteWithUndo('todo', item, selectedListId.value);
+        if (selectedListId.value) store.deleteWithUndo('todo', item);
       }}
   ])
 }

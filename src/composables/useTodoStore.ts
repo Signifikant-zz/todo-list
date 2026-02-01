@@ -5,6 +5,7 @@ export interface TodoItem {
   id: string
   text: string
   isDone: boolean
+  isIndeterminate?: boolean;
   subTodos: TodoItem[]
 }
 
@@ -106,6 +107,9 @@ export function useTodoStore() {
     } else if (lists.value.length > 0 && lists.value[0]) {
       selectedListId.value = lists.value[0].id
     }
+
+    // nur um testdaten isIndeterminate hinzuzufügen
+    // if (selectedList.value) updateTreeStatus(selectedList.value.todos)
   }
 
   const ensureSubTodos = (items: any[]): TodoItem[] => {
@@ -170,33 +174,88 @@ export function useTodoStore() {
 
   // --- LÖSCH-LOGIK & UNTERAUFGABEN ---
 
-  const deleteWithUndo = (type: 'list' | 'todo', item: any, parentId?: string) => {
-    if (deleteTimeout.value) commitDeletion()
-    let targetArray = type === 'list' ? lists.value : lists.value.find(l => l.id === parentId)?.todos
-    if (!targetArray) return
+  const deleteWithUndo = (type: 'list' | 'todo', item: any) => {
+    if (deleteTimeout.value) commitDeletion();
 
-    const index = targetArray.findIndex((i: any) => i.id === item.id)
-    if (index !== -1) {
-      undoAction.value = { type, data: JSON.parse(JSON.stringify(item)), parentId, index }
-      targetArray.splice(index, 1)
-      if (type === 'list' && selectedListId.value === item.id) selectedListId.value = null
-      showUndoToast.value = true
-      deleteTimeout.value = setTimeout(commitDeletion, 6000)
-      saveToLocalStorage()
+    let targetArray: any[] | null = null;
+    let actualParentId: string | null = null;
+
+    if (type === 'list') {
+      targetArray = lists.value;
+    } else if (selectedList.value) {
+      // 1. Suche: Ist es auf der obersten Ebene?
+      if (selectedList.value.todos.some(t => t.id === item.id)) {
+        targetArray = selectedList.value.todos;
+        actualParentId = selectedListId.value; // Parent ist die Liste selbst
+      } else {
+        // 2. Suche: Es muss tiefer liegen
+        targetArray = findParentArray(selectedList.value.todos, item.id);
+
+        // Um es später wiederherzustellen, brauchen wir die ID des Parent-TODOS
+        // Wir suchen also das Item, dessen subTodos unser targetArray ist
+        const parentTodo = findParentTodo(selectedList.value.todos, item.id);
+        actualParentId = parentTodo ? parentTodo.id : null;
+      }
     }
-  }
+
+    if (targetArray) {
+      const index = targetArray.findIndex((i: any) => i.id === item.id);
+      if (index !== -1) {
+        // WICHTIG: Wir speichern die ID des echten Vaters (Liste oder Todo)
+        undoAction.value = {
+          type,
+          data: JSON.parse(JSON.stringify(item)),
+          parentId: actualParentId || undefined,
+          index
+        };
+
+        targetArray.splice(index, 1);
+
+        // STATUS UPDATE
+        if (type === 'todo' && selectedList.value) {
+          updateTreeStatus(selectedList.value.todos);
+        }
+
+        if (type === 'list' && selectedListId.value === item.id) selectedListId.value = null;
+        showUndoToast.value = true;
+        deleteTimeout.value = setTimeout(commitDeletion, 6000);
+        saveToLocalStorage();
+      }
+    }
+  };
 
   const undoDeletion = () => {
-    if (!undoAction.value) return
-    const { type, data, parentId, index } = undoAction.value
-    let targetArray = type === 'list' ? lists.value : lists.value.find(l => l.id === parentId)?.todos
-    if (targetArray) {
-      targetArray.splice(index, 0, data)
-      if (type === 'list') selectList(data.id)
-      cancelDeletion()
-      saveToLocalStorage()
+    if (!undoAction.value) return;
+    const { type, data, parentId, index } = undoAction.value;
+
+    let targetArray: any[] | null = null;
+
+    if (type === 'list') {
+      targetArray = lists.value;
+    } else if (selectedList.value && parentId) {
+      // Falls ParentId die aktuelle Liste ist -> oberste Ebene
+      if (parentId === selectedListId.value) {
+        targetArray = selectedList.value.todos;
+      } else {
+        // Ansonsten suchen wir das Parent-TODO
+        const parentTodo = findItemById(selectedList.value.todos, parentId);
+        if (parentTodo) targetArray = parentTodo.subTodos;
+      }
     }
-  }
+
+    if (targetArray) {
+      targetArray.splice(index, 0, data);
+
+      // Status neu berechnen (Parent könnte jetzt wieder "Strich" werden)
+      if (type === 'todo' && selectedList.value) {
+        updateTreeStatus(selectedList.value.todos);
+      }
+
+      if (type === 'list') selectList(data.id);
+      cancelDeletion();
+      saveToLocalStorage();
+    }
+  };
 
   const cancelDeletion = () => {
     if (deleteTimeout.value) clearTimeout(deleteTimeout.value)
@@ -224,6 +283,51 @@ export function useTodoStore() {
       findAndAdd(selectedList.value.todos)
       saveToLocalStorage()
     }
+  }
+
+  // 1. Nach unten: Alles abhaken oder lösen
+  const toggleChildrenRecursive = (item: TodoItem, status: boolean) => {
+    item.isDone = status;
+    item.isIndeterminate = false; // Ein explizit gesetzter Haken entfernt den Strich
+    if (item.subTodos && item.subTodos.length > 0) {
+      item.subTodos.forEach(child => toggleChildrenRecursive(child, status));
+    }
+  }
+
+// 2. Nach oben: Status berechnen (Bottom-Up)
+  const updateTreeStatus = (items: TodoItem[]) => {
+    items.forEach(item => {
+      if (item.subTodos && item.subTodos.length > 0) {
+        // Erst die Tiefe berechnen
+        updateTreeStatus(item.subTodos);
+
+        const allChecked = item.subTodos.every(s => s.isDone);
+        const someCheckedOrIndeterminate = item.subTodos.some(s => s.isDone || s.isIndeterminate);
+
+        if (allChecked) {
+          item.isDone = true;
+          item.isIndeterminate = false;
+        } else if (someCheckedOrIndeterminate) {
+          item.isDone = false;
+          item.isIndeterminate = true;
+        } else {
+          item.isDone = false;
+          item.isIndeterminate = false;
+        }
+      }
+    });
+  }
+
+  const handleCheckboxChange = (item: TodoItem) => {
+    // A. Kinder anpassen
+    toggleChildrenRecursive(item, item.isDone);
+
+    // B. Den gesamten Baum der aktuellen Liste validieren
+    if (selectedList.value) {
+      updateTreeStatus(selectedList.value.todos);
+    }
+
+    saveToLocalStorage();
   }
 
   return {
@@ -258,6 +362,39 @@ export function useTodoStore() {
     commitDeletion,
     addSubTodo,
     setDragging,
-    requestDropZone
+    requestDropZone,
+    handleCheckboxChange
   }
 }
+
+// HELPER (nur lokal)
+const findParentArray = (items: TodoItem[], targetId: string): TodoItem[] | null => {
+  for (const item of items) {
+    // Ist das Ziel ein direktes Kind von diesem Item?
+    if (item.subTodos.some(sub => sub.id === targetId)) {
+      return item.subTodos;
+    }
+    // Wenn nicht, such tiefer in den Kindern
+    const found = findParentArray(item.subTodos, targetId);
+    if (found) return found;
+  }
+  return null;
+};
+
+const findItemById = (items: TodoItem[], id: string): TodoItem | null => {
+  for (const item of items) {
+    if (item.id === id) return item;
+    const found = findItemById(item.subTodos, id);
+    if (found) return found;
+  }
+  return null;
+};
+
+const findParentTodo = (items: TodoItem[], childId: string): TodoItem | null => {
+  for (const item of items) {
+    if (item.subTodos.some(sub => sub.id === childId)) return item;
+    const found = findParentTodo(item.subTodos, childId);
+    if (found) return found;
+  }
+  return null;
+};

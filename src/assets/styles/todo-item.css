@@ -1,104 +1,199 @@
-/* --- Basis-Layout --- */
+/* --- 2. HAUPTEBENE --- */
 
 .todo-item-container {
-    margin-bottom: 8px;
+    margin-bottom: var(--gap-sub);
     position: relative;
-    display: block;
 }
 
-/* Entfernung des Abstands für verschachtelte Elemente */
-.todo-item-container.is-sub-item {
-    margin-bottom: 0 !important;
+.todo-item-container.is-top-level {
+    margin-bottom: var(--gap-main);
 }
 
 .todo-row {
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     min-height: 48px;
-    padding: 8px 12px;
+    padding: var(--spacing-s) var(--spacing-m);
     background-color: #fcfcfc;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--border-light);
     border-radius: 8px;
     position: relative;
     z-index: 2;
+    cursor: default;
 }
 
-/* --- Verschachtelung --- */
+.todo-item-container .todo-row:hover{
+    background-color: var(--accent-hover);
+}
 
 .sub-todos-wrapper {
     margin-left: 44px;
+    /*min-height: var(--gap-sub);*/
+    /*padding-bottom: var(--gap-main);*/
     position: relative;
     z-index: 1;
 }
 
-.is-sub-item .todo-row {
-    min-height: 38px;
-    background-color: #f8fafc;
-    border-radius: 0;
+.sub-todos-wrapper .todo-row {
+    min-height: 36px;
+    background-color: var(--bg-sidebar);
+    border-radius: 6px;
     border-bottom: 1px solid #edf2f7;
 }
 
-/* Letztes Element im Block erhält Abrundung unten */
-.is-sub-item:last-child .todo-row {
-    border-radius: 0 0 8px 8px;
-    border-bottom: none;
+.checkbox-area {
+    width: 32px;
+    display: flex;
+    align-items: center;
+    border: none !important;
+}
+.custom-checkbox-container {
+    display: inline-block;
+    position: relative;
+    width: 20px;   /* Der Klickbereich */
+    height: 20px;
+    cursor: pointer;
 }
 
-/* --- Drag & Drop Visualisierung --- */
-
-.sortable-ghost {
-    background-color: #3b82f6 !important;
-    opacity: 0.15 !important;
-    border-radius: 8px;
+/* 1. Verstecke die Browser-Checkbox, aber lass sie über dem span liegen */
+.custom-checkbox-container input {
+    position: absolute;
+    opacity: 0;
+    cursor: pointer;
+    height: 100%;
+    width: 100%;
+    z-index: 2; /* Liegt über dem span für Klicks */
+    margin: 0;
 }
 
-.sortable-ghost * {
-    visibility: hidden !important;
+/* 2. Das span (Die Box) wiederbeleben */
+.checkmark {
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    height: 18px;
+    width: 18px;
+    background-color: var(--bg-main);
+    border: 2px solid var(--border-light);
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    z-index: 1;
 }
 
-/* Platzhalter-Größen pro Ebene */
-.todo-item-container:not(.is-sub-item) > .sortable-ghost {
-    height: 48px !important;
-    margin-bottom: 8px !important;
+/* --- ZUSTÄNDE --- */
+
+/* HOVER: Rahmen wird blau */
+.custom-checkbox-container:hover input ~ .checkmark {
+    border-color: var(--accent-blue);
 }
 
-.is-sub-item .sortable-ghost {
-    height: 38px !important;
-    margin-bottom: 0 !important;
+/* GECHECKED: Blau füllen */
+.custom-checkbox-container input:checked ~ .checkmark {
+    background-color: var(--accent-blue);
+    border-color: var(--accent-blue);
 }
 
-/* --- UI-Elemente --- */
+/* --- DER HAKEN & DER STRICH --- */
 
-.checkbox-area { width: 32px; display: flex; justify-content: center; }
-.content-area { flex: 1; margin-left: 8px; }
-.todo-text { font-size: 1rem; color: #2d3748; }
+/* Das Hilfselement für Zeichnungen */
+.checkmark::after {
+    content: "";
+    position: absolute;
+    display: none; /* Standardmäßig aus */
+}
+
+/* A. DER HAKEN (wenn checked) */
+.custom-checkbox-container input:checked ~ .checkmark::after {
+    display: block;
+    left: 5px;
+    top: 1px;
+    width: 5px;
+    height: 10px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+/* B. DER STRICH (wenn indeterminate) */
+.custom-checkbox-container input.is-indeterminate ~ .checkmark::after {
+    display: block;
+    left: 50%;
+    top: 50%;
+    width: 10px;
+    height: 2px;
+    background-color: var(--accent-blue);
+    transform: translate(-50%, -50%); /* Perfekte Zentrierung */
+    border: none; /* Wichtig: Falls ein Haken-Rest da wäre */
+}
+
+.content-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    margin-left: 8px;
+    justify-content: flex-start;
+}
+
+.todo-text {
+    font-size: 1rem;
+    color: var(--text-main);
+    line-height: 1.2;
+}
 
 .menu-trigger-btn {
     opacity: 0;
-    background: transparent;
-    border: none;
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
     cursor: pointer;
 }
 
 .todo-row:hover .menu-trigger-btn {
-    opacity: 0.5;
+    opacity: 0.6;
 }
 
-/* Einrückungs-Indikator */
+/* --- 5. GHOST & STABILITÄT --- */
+
+.sortable-ghost {
+    background-color: var(--accent-blue) !important;
+    opacity: 0.2 !important;
+    border-radius: 8px;
+}
+
+.sortable-ghost > * {
+    visibility: hidden !important;
+}
+
+/* Ghost Maße müssen exakt die Geometrie spiegeln */
+.todo-list > div > .sortable-ghost {
+    height: 48px;
+    margin-bottom: var(--gap-main) !important;
+}
+
+.sub-todos-wrapper .sortable-ghost {
+    height: 36px !important;
+    margin-bottom: var(--gap-sub) !important;
+}
+
+/* --- 6. DRAG-HANDLING --- */
+
+.is-dragging .todo-row {
+    pointer-events: none !important;
+}
+
 .sub-todos-wrapper::before {
     content: "↳";
     position: absolute;
     left: -22px;
-    top: 6px;
-    color: #3b82f6;
+    /* Der Pfeil sitzt nun optisch passend im padding-top Bereich */
+    top: var(--gap-sub);
+    color: var(--accent-blue);
+    font-size: 1.2rem;
     font-weight: bold;
     opacity: 0;
 }
 
-.sub-todos-wrapper:has(.sortable-ghost)::before {
-    opacity: 1;
-}
-
-.is-dragging .todo-row {
-    pointer-events: none;
+.sub-todos-wrapper:has(> div > .sortable-ghost)::before {
+    opacity: 1 !important;
 }
