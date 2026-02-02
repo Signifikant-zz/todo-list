@@ -19,7 +19,7 @@
           :animation="200"
           ghost-class="ghost"
           class="drag-container-flex"
-          filter=".sidebar-inline-edit"
+          filter=".app-inline-input"
           :prevent-on-filter="false"
           @start="onDragStart"
           @end="onDragEnd"
@@ -49,7 +49,14 @@
           >
             <span class="drag-handle">⠿</span>
             <div class="title-container">
-              <input v-if="editingId === element.id" v-model="editBuffer" class="sidebar-inline-edit" @blur="finishListEdit(element)" @keyup.enter="finishListEdit(element)" v-focus />
+              <input
+                  v-if="editingId === element.id"
+                  v-model="editBuffer"
+                  class="app-inline-input"
+                  @blur="finishListEdit(element)"
+                  @keyup.enter="finishListEdit(element)"
+                  v-focus
+              />
               <div v-else class="title-row">
                 <span class="title">{{ element.title }}</span>
                 <span class="todo-counter">{{ getTodoCount(element) }}</span>
@@ -184,7 +191,6 @@ const stopResizeH = () => {
   document.body.style.cursor = ''
 }
 
-const vFocus = { mounted: (el: HTMLElement) => el.focus() }
 const handleCreateList = () => {
   if (!isActiveExpanded.value) toggleActiveLists()
   const tempId = Date.now().toString()
@@ -293,6 +299,7 @@ onUnmounted(() => {
 
 .list-item.is-selected .menu-trigger {
   color: #ffffff;
+  color: #ffffff;
 }
 
 .is-collapsed-pane .drag-container-flex :deep(.ghost) { display: none !important; }
@@ -318,4 +325,10 @@ onUnmounted(() => {
 
 <style>
 body.is-dragging-active { user-select: none !important; -webkit-user-select: none; }
+
+
+.sidebar-layout-wrapper .app-inline-input {
+  padding: 4px 8px;
+  font-size: 0.95rem;
+}
 </style>

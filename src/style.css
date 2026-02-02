@@ -61,3 +61,36 @@ html, body, #app, ul, h1 {
     overflow: hidden;
     font-family: system-ui, sans-serif;
 }
+
+@keyframes inputFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-2px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.app-inline-input {
+    width: 100%;
+    font-size: 1rem; /* Entspricht meist 16px, gut lesbar */
+    font-family: inherit;
+    color: var(--text-main);
+    background-color: var(--bg-main);
+    border: 1px solid var(--accent-blue);
+    border-radius: var(--radius);
+    padding: 6px 10px;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); /* Blauer Glow */
+    transition: box-shadow 0.2s ease;
+    animation: inputFadeIn 0.2s ease-out;
+}
+
+/* Verhindert Zoom auf iOS-Geräten */
+@media screen and (max-width: 768px) {
+    .app-inline-input {
+        font-size: 16px;
+    }
+}

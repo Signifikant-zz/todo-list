@@ -22,14 +22,19 @@
       <div class="content-area">
         <input
             v-if="editingId === item.id"
-            v-model="store.editBuffer"
-            class="inline-edit-input"
+            v-model="editBuffer"
+            class="app-inline-input"
             @keyup.enter="onFinishEdit"
             @blur="onFinishEdit"
-            @keyup.esc="store.cancelEdit()"
+            @keyup.esc="onCancel"
             v-focus
         />
-        <span v-else class="todo-text" :class="{ 'is-done': item.isDone }">
+        <span
+            v-else
+            class="todo-text"
+            :class="{ 'is-done': item.isDone }"
+            @dblclick="store.startEdit(item.id, item.text)"
+        >
           {{ item.text }}
         </span>
       </div>
@@ -75,24 +80,52 @@ const props = defineProps<{ item: TodoItem, isTopLevel?: boolean }>()
 const store = useTodoStore()
 
 // Wir benötigen nur noch editingId und selectedListId für die Logik
-const { editingId, selectedListId } = store
-
-const vFocus = { mounted: (el: HTMLElement) => el.focus() }
+const { editingId, selectedListId, editBuffer } = store
 
 const onFinishEdit = () => {
-  store.applyEdit((newText) => { props.item.text = newText })
+  const trimmed = editBuffer.value.trim();
+
+  if (!trimmed) {
+    if (props.item.text === '') {
+      // Es war ein brandneues, noch leeres Unter-Todo -> Still löschen
+      store.deleteImmediately('todo', props.item)
+    }
+    // Bei bestehenden Todos: Einfach Modus schließen, alter Text bleibt
+    store.cancelEdit()
+  } else {
+    // Normales Speichern
+    store.applyEdit((newText) => {
+      props.item.text = newText
+    })
+  }
+};
+
+const onCancel = () => {
+  if (props.item.text === '') {
+    // Auch beim Drücken von ESC: Wenn es neu & leer war, weg damit
+    store.deleteImmediately('todo', props.item)
+  }
+  store.cancelEdit()
 }
 
 const onContextMenu = (e: MouseEvent, item: TodoItem) => {
   store.openMenu(e, [
-    { label: 'Unteraufgabe hinzufügen', action: () => {
-        const title = prompt('Name:');
-        if (title) store.addSubTodo(item.id, title);
-      }},
-    { label: 'Bearbeiten', action: () => store.startEdit(item.id, item.text) },
-    { label: 'Löschen', variant: 'danger', action: () => {
+    {
+      label: 'Unteraufgabe hinzufügen',
+      action: () => {
+        store.addSubTodo(item.id)
+      }
+    },
+    {
+      label: 'Bearbeiten',
+      action: () => store.startEdit(item.id, item.text)
+    },
+    {
+      label: 'Löschen', variant: 'danger',
+      action: () => {
         if (selectedListId.value) store.deleteWithUndo('todo', item);
-      }}
+      }
+    }
   ])
 }
 </script>
