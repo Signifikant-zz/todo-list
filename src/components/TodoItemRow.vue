@@ -62,7 +62,7 @@
           ghost-class="sortable-ghost"
           @start="store.setDragging(true)"
           @end="store.setDragging(false)"
-          @change="store.saveToLocalStorage"
+          @change="store.handleTodoDrag()"
       >
         <template #item="{ element }">
           <TodoItemRow :item="element" :is-top-level="false" />

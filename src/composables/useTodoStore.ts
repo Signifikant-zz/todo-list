@@ -6,6 +6,8 @@ export interface TodoItem {
   text: string
   isDone: boolean
   isIndeterminate?: boolean;
+  dueDate?: string; // ISO-Format '2026-02-25'
+  calendarTitle?: string;
   subTodos: TodoItem[]
 }
 
@@ -173,6 +175,86 @@ export function useTodoStore() {
     activeDropZoneId.value = id;
   }
 
+  const handleTodoDrag = () => {
+    if (selectedList.value) {
+      updateTreeStatus(selectedList.value.todos);
+    }
+    saveToLocalStorage();
+  };
+
+
+  const handleListDrag = (event: any) => {
+    if (event.added) {
+      const list = event.added.element as TodoList
+      list.isActive = !inactiveLists.value.some(l => l.id === list.id)
+      if (list.id === selectedListId.value) {
+        if (list.isActive) isActiveExpanded.value = true;
+        else isArchiveExpanded.value = true;
+      }
+      saveToLocalStorage()
+    }
+  }
+
+  const finishListEdit = (list: TodoList) => {
+    const text = editBuffer.value.trim()
+    if (!text) {
+
+      if (list.title === '') lists.value = lists.value.filter(l => l.id !== list.id)
+      cancelEdit()
+    } else {
+
+      list.title = text;
+      selectedListId.value = list.id
+      applyEdit(() => {})
+    }
+  }
+
+  const isSelectedInActive = computed(() => activeLists.value?.some(l => l.id === selectedListId.value))
+  const isSelectedInArchive = computed(() => inactiveLists.value?.some(l => l.id === selectedListId.value))
+
+
+  const toggleActiveLists = () => {
+    if (isActiveExpanded.value && isSelectedInActive.value) return;
+    isActiveExpanded.value = !isActiveExpanded.value;
+    if (!isActiveExpanded.value && !isArchiveExpanded.value) isArchiveExpanded.value = true;
+  };
+
+  const toggleArchive = () => {
+    if (isArchiveExpanded.value && isSelectedInArchive.value) return;
+    isArchiveExpanded.value = !isArchiveExpanded.value;
+    if (!isArchiveExpanded.value && !isActiveExpanded.value) isActiveExpanded.value = true;
+  };
+
+  const handleCreateList = () => {
+    if (!isActiveExpanded.value) toggleActiveLists()
+    const tempId = Date.now().toString()
+    lists.value.push({ id: tempId, title: '', isActive: true, todos: [] })
+    startEdit(tempId, '')
+  }
+
+  const getListProgress = (list: TodoList) => {
+    const done = list.todos.filter(t => t.isDone).length;
+    const total = list.todos.length;
+    return `(${done}/${total})`;
+  };
+
+  const openListContextMenu = (e: MouseEvent, list: TodoList) => {
+    openMenu(e, [
+      { label: 'Umbenennen', action: () => startEdit(list.id, list.title) },
+      {
+        label: list.isActive ? 'Archivieren' : 'Reaktivieren',
+        action: () => { list.isActive = !list.isActive; saveToLocalStorage(); }
+      },
+      { label: 'Löschen', variant: 'danger', action: () => deleteWithUndo('list', list) }
+    ]);
+  };
+
+  const initSidebarState = () => {
+    if (isSelectedInActive.value) isActiveExpanded.value = true
+    else if (isSelectedInArchive.value) isArchiveExpanded.value = true
+    if (!isActiveExpanded.value && !isArchiveExpanded.value) isActiveExpanded.value = true
+  }
+
   // --- LÖSCH-LOGIK & UNTERAUFGABEN ---
 
   const deleteWithUndo = (type: 'list' | 'todo', item: any) => {
@@ -305,6 +387,8 @@ export function useTodoStore() {
     activeLists,
     inactiveLists,
     selectedList,
+    isSelectedInActive,
+    isSelectedInArchive,
 
     // Methoden
     saveToLocalStorage,
@@ -320,6 +404,15 @@ export function useTodoStore() {
     commitDeletion,
     addSubTodo,
     setDragging,
+    handleTodoDrag,
+    handleListDrag,
+    finishListEdit,
+    toggleActiveLists,
+    toggleArchive,
+    handleCreateList,
+    getListProgress,
+    openListContextMenu,
+    initSidebarState,
     requestDropZone,
     handleCheckboxChange
   }

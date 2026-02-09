@@ -28,7 +28,9 @@
       ></div>
 
       <section class="calendar-panel">
-        <div class="panel-content">Kalender</div>
+        <div class="panel-content">
+          <Calendar />
+        </div>
       </section>
     </div>
 
@@ -44,12 +46,13 @@ import type { CSSProperties } from 'vue'
 import SidebarLists           from '@/components/SidebarLists.vue'
 import TodoPanel              from '@/components/TodoPanel.vue'
 import UndoToast              from '@/components/UndoToast.vue'
+import Calendar        from '@/components/Calendar.vue'
 
 // --- KONSTANTEN ---
 const LIMITS = {
   lists: { min: 200, max: 500 },
   todos: { min: 300, max: 1400 },
-  calendar: { min: 200 }
+  calendar: { min: 200, max: 800 },
 }
 const RESIZER_TOTAL_WIDTH = 16
 
@@ -201,7 +204,11 @@ onUnmounted(() => {
 
 const appStyle = computed<CSSProperties>(() => ({
   '--lists-width': `${listsWidth.value}px`,
-  '--todos-width': `${todosWidth.value}px`
+  '--todos-width': `${todosWidth.value}px`,
+
+  '--lists-max-width': `${LIMITS.lists.max}px`,
+  '--todos-max-width': `${LIMITS.todos.max}px`,
+  '--calendar-min-width': `${LIMITS.calendar.min}px`
 }))
 </script>
 
