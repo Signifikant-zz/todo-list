@@ -219,8 +219,8 @@ onUnmounted(() => {
   height: 8px;
   background: var(--bg2);
   z-index: 10;
-  border-top: 1px solid var(--border-color);
-  border-bottom: 1px solid var(--border-color);
+  /*border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);*/
 }
 
 .resizer-h:hover, .resizer-h.is-resizing {
@@ -255,6 +255,10 @@ onUnmounted(() => {
   margin-bottom: 6px;
 }
 .drag-handle { cursor: grab; margin-right: 12px; color: #ccc; flex-shrink: 0; }
+
+.archive-pane{
+  border-top: 1px solid var(--border-color);
+}
 
 /* MENU TRIGGER */
 .menu-trigger { opacity: 0; background: none; border: none; cursor: pointer; color: inherit; transition: opacity 0.2s; flex-shrink: 0; }

@@ -27,10 +27,33 @@
           @mousedown="startResize($event, 'todos')"
       ></div>
 
-      <section class="calendar-panel">
-        <div class="panel-content">
+      <section class="calendar-panel" ref="calendarPanelRef">
+        <div
+            class="calendar-pane"
+            :class="{ 'no-transition': isResizingCalendarH }"
+            :style="isAgendaExpanded
+              ? { height: `${calendarHeight}px`, flex: '0 0 auto' }
+              : { height: `calc(100% - ${MIN_HEIGHT_AGENDA_COLLAPSED}px)`, flex: '0 0 auto' }"
+        >
           <Calendar />
         </div>
+
+        <div
+            v-if="isAgendaExpanded"
+            class="resizer-h"
+            :class="{ 'is-resizing': isResizingCalendarH }"
+            @mousedown="startResizeCalendarH"
+        ></div>
+
+        <section
+            class="agenda-pane"
+            :class="{ 'is-collapsed-pane': !isAgendaExpanded, 'no-transition': isResizingCalendarH }"
+            :style="isAgendaExpanded
+              ? { height: `calc(100% - ${calendarHeight}px - 8px)`, flex: '0 0 auto' }
+              : { height: `${MIN_HEIGHT_AGENDA_COLLAPSED}px`, flex: '0 0 auto' }"
+        >
+          <Agenda />
+        </section>
       </section>
     </div>
 
@@ -40,26 +63,48 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, useTemplateRef } from 'vue'
+import {
+  ref,
+  computed,
+  onMounted,
+  onUnmounted,
+  useTemplateRef,
+  watch
+}                             from 'vue'
 import type { CSSProperties } from 'vue'
 
 import SidebarLists           from '@/components/SidebarLists.vue'
 import TodoPanel              from '@/components/TodoPanel.vue'
 import UndoToast              from '@/components/UndoToast.vue'
-import Calendar        from '@/components/Calendar.vue'
+import Agenda                 from '@/components/Agenda.vue'
+import Calendar               from '@/components/Calendar.vue'
+
+import { useCalendar }        from '@/composables/useCalendar'
+
+const { isAgendaExpanded }    = useCalendar()
 
 // --- KONSTANTEN ---
-const LIMITS = {
+const WIDTH_LIMITS = {
   lists: { min: 200, max: 500 },
   todos: { min: 300, max: 1400 },
-  calendar: { min: 200, max: 800 },
+  calendar: { min: 300, max: 800 },
 }
+const HEIGHT_LIMITS = {
+  agenda: { min: 200 },
+  calendar: { min: 300 },
+}
+const MIN_HEIGHT_AGENDA_COLLAPSED = 64
 const RESIZER_TOTAL_WIDTH = 16
+
+const calendarPanelRef = useTemplateRef<HTMLElement>('calendarPanelRef')
 
 // --- STATE ---
 // Aktuelle Breiten (reagieren auf User und Fenstergröße)
 const listsWidth = ref(280)
 const todosWidth = ref(400)
+
+const calendarHeight = ref(450)
+const isResizingCalendarH = ref(false)
 
 // Wunsch-Breiten (Ankerpunkte: Was der User eingestellt hat)
 const preferredListsWidth = ref(280)
@@ -108,15 +153,15 @@ const onMouseMove = (e: MouseEvent) => {
     let newLists = startWidthLists + deltaX
 
     // 2. Begrenze links durch seine eigenen Limits
-    newLists = Math.max(LIMITS.lists.min, Math.min(LIMITS.lists.max, newLists))
+    newLists = Math.max(WIDTH_LIMITS.lists.min, Math.min(WIDTH_LIMITS.lists.max, newLists))
 
     // 3. Berechne, was für die Mitte übrig bleibt (Gesamtsumme minus neues Links)
     const combined = startWidthLists + startWidthTodos
     let newTodos = combined - newLists
 
     // 4. Falls Mitte zu klein wird, korrigiere beides
-    if (newTodos < LIMITS.todos.min) {
-      newTodos = LIMITS.todos.min
+    if (newTodos < WIDTH_LIMITS.todos.min) {
+      newTodos = WIDTH_LIMITS.todos.min
       newLists = combined - newTodos
     }
 
@@ -127,10 +172,10 @@ const onMouseMove = (e: MouseEvent) => {
   } else if (resizeTarget.value === 'todos') {
     // Rechter Handle: Einfaches Clamp
     const layoutWidth = layoutEl.value?.clientWidth || window.innerWidth
-    const maxForTodos = layoutWidth - listsWidth.value - LIMITS.calendar.min - RESIZER_TOTAL_WIDTH
+    const maxForTodos = layoutWidth - listsWidth.value - WIDTH_LIMITS.calendar.min - RESIZER_TOTAL_WIDTH
 
-    const finalMax = Math.min(LIMITS.todos.max, maxForTodos)
-    todosWidth.value = Math.max(LIMITS.todos.min, Math.min(finalMax, startWidthTodos + deltaX))
+    const finalMax = Math.min(WIDTH_LIMITS.todos.max, maxForTodos)
+    todosWidth.value = Math.max(WIDTH_LIMITS.todos.min, Math.min(finalMax, startWidthTodos + deltaX))
   }
 }
 
@@ -151,8 +196,56 @@ const stopResize = () => {
   document.body.style.userSelect = ''
 }
 
-// --- DYNAMISCHES LAYOUT (WINDOW RESIZE) ---
+// Calendar
+const startResizeCalendarH = () => {
+  isResizingCalendarH.value = true
+  document.addEventListener('mousemove', onMouseMoveCalendarH)
+  document.addEventListener('mouseup', stopResizeCalendarH)
+  document.body.style.userSelect = 'none'
+  document.body.style.cursor = 'row-resize'
+}
 
+const onMouseMoveCalendarH = (e: MouseEvent) => {
+  if (!isResizingCalendarH.value || !calendarPanelRef.value) return
+
+  const rect = calendarPanelRef.value.getBoundingClientRect()
+  const currentTotalHeight = rect.height
+  const resizerHeight = 8
+
+  let newHeight = e.clientY - rect.top
+  const maxHeight = currentTotalHeight - HEIGHT_LIMITS.agenda.min - resizerHeight
+
+  calendarHeight.value = Math.min(Math.max(HEIGHT_LIMITS.calendar.min, newHeight), maxHeight)
+}
+
+const stopResizeCalendarH = () => {
+  isResizingCalendarH.value = false
+  localStorage.setItem('ui-calendar-height', calendarHeight.value.toString())
+  document.removeEventListener('mousemove', onMouseMoveCalendarH)
+  document.removeEventListener('mouseup', stopResizeCalendarH)
+  document.body.style.userSelect = ''
+  document.body.style.cursor = ''
+}
+
+watch(isAgendaExpanded, (expanded) => {
+  if (expanded && calendarPanelRef.value) {
+    const totalHeight = calendarPanelRef.value.clientHeight
+    const minAgendaHeight = HEIGHT_LIMITS.agenda.min
+    const maxAllowedCalendarHeight = totalHeight - minAgendaHeight - 8 // -8 für Resizer
+
+    // Wenn der gespeicherte Wert die Agenda zu sehr quetscht
+    if (calendarHeight.value > maxAllowedCalendarHeight) {
+      calendarHeight.value = maxAllowedCalendarHeight
+    }
+
+    // Untergrenze prüfen (damit Kalender nicht zu klein ist)
+    if (calendarHeight.value < HEIGHT_LIMITS.calendar.min) {
+      calendarHeight.value = HEIGHT_LIMITS.calendar.min
+    }
+  }
+})
+
+// --- DYNAMISCHES LAYOUT (WINDOW RESIZE) ---
 onMounted(() => {
   // 1. Initial aus Speicher laden
   const savedL = localStorage.getItem('listsWidth')
@@ -169,20 +262,25 @@ onMounted(() => {
     preferredTodosWidth.value = val
   }
 
+  const savedCalendarHeight = localStorage.getItem('ui-calendar-height')
+  if (savedCalendarHeight) {
+    calendarHeight.value = Number(savedCalendarHeight)
+  }
+
   // 2. Observer für das "Atmen" des Layouts
   observer = new ResizeObserver((entries) => {
     if (isResizing.value || !entries[0]) return
 
     const containerWidth = entries[0].contentRect.width
-    const availableForBoth = containerWidth - LIMITS.calendar.min - RESIZER_TOTAL_WIDTH
+    const availableForBoth = containerWidth - WIDTH_LIMITS.calendar.min - RESIZER_TOTAL_WIDTH
 
     // Lists versuchen, wieder auf Wunsch-Breite zu gehen
-    let nextListsWidth = Math.min(preferredListsWidth.value, availableForBoth - LIMITS.todos.min)
-    nextListsWidth = Math.max(LIMITS.lists.min, nextListsWidth)
+    let nextListsWidth = Math.min(preferredListsWidth.value, availableForBoth - WIDTH_LIMITS.todos.min)
+    nextListsWidth = Math.max(WIDTH_LIMITS.lists.min, nextListsWidth)
 
     // Todos versuchen, wieder auf Wunsch-Breite zu gehen
     let nextTodosWidth = Math.min(preferredTodosWidth.value, availableForBoth - nextListsWidth)
-    nextTodosWidth = Math.max(LIMITS.todos.min, nextTodosWidth)
+    nextTodosWidth = Math.max(WIDTH_LIMITS.todos.min, nextTodosWidth)
 
     listsWidth.value = nextListsWidth
     todosWidth.value = nextTodosWidth
@@ -206,9 +304,9 @@ const appStyle = computed<CSSProperties>(() => ({
   '--lists-width': `${listsWidth.value}px`,
   '--todos-width': `${todosWidth.value}px`,
 
-  '--lists-max-width': `${LIMITS.lists.max}px`,
-  '--todos-max-width': `${LIMITS.todos.max}px`,
-  '--calendar-min-width': `${LIMITS.calendar.min}px`
+  '--lists-max-width': `${WIDTH_LIMITS.lists.max}px`,
+  '--todos-max-width': `${WIDTH_LIMITS.todos.max}px`,
+  '--calendar-min-width': `${WIDTH_LIMITS.calendar.min}px`
 }))
 </script>
 
@@ -253,16 +351,57 @@ const appStyle = computed<CSSProperties>(() => ({
 }
 
 .calendar-panel {
-  flex: 1; /* Kalender nimmt den Rest */
-  min-width: 200px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 300px;
   background: var(--bg-context);
-  border-left: 1px solid;
-  border-color: var(--border-color);
+  border-left: 1px solid var(--border-color);
+  overflow: hidden;
+  padding: 0;
 }
 
-.panel-content {
-  padding: 1rem;
-  white-space: nowrap;
+.agenda-pane {
+  background: var(--bg-sidebar);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+}
+
+.calendar-pane,
+.agenda-pane {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  flex-grow: 0;
+  min-height: 0;
+  transition: height 0.5s ease, background-color 0.5s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.no-transition {
+  transition: none !important;
+}
+
+.calendar-pane {
+  padding: 0;
+}
+
+.resizer-h {
+  flex: 0 0 8px;
+  height: 8px;
+  cursor: row-resize;
+  background: var(--bg2);
+  z-index: 10;
+}
+
+.no-transition {
+  transition: none !important;
+}
+
+.is-collapsed-pane {
+  overflow: hidden;
 }
 
 .lists-panel, .todos-panel {
@@ -285,7 +424,13 @@ const appStyle = computed<CSSProperties>(() => ({
 
 .resizer:hover, .resizer.is-resizing {
   background: var(--resizer-hover-color);
-  border-left: 1px solid #dedede;
+  border-left: 1px solid var(--border-color);
 }
+
+.resizer-h:hover, .resizer-h.is-resizing {
+  background: var(--resizer-hover-color);
+  border-top: 1px solid var(--border-color);
+}
+
 
 </style>
