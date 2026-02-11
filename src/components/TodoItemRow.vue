@@ -73,11 +73,18 @@
 </template>
 
 <script setup lang="ts">
-import draggable from 'vuedraggable'
-import { useTodoStore, type TodoItem } from '@/composables/useTodoStore'
+import draggable              from 'vuedraggable'
 
-const props = defineProps<{ item: TodoItem, isTopLevel?: boolean }>()
-const store = useTodoStore()
+import {
+  useTodoStore,
+  type TodoItem
+}                             from '@/composables/useTodoStore'
+import {useContextMenu}       from '@/composables/useContextMenu'
+
+
+const props                   = defineProps<{ item: TodoItem, isTopLevel?: boolean }>()
+const store                   = useTodoStore()
+const { openContextMenu }     = useContextMenu()
 
 // Wir benötigen nur noch editingId und selectedListId für die Logik
 const { editingId, selectedListId, editBuffer } = store
@@ -109,7 +116,7 @@ const onCancel = () => {
 }
 
 const onContextMenu = (e: MouseEvent, item: TodoItem) => {
-  store.openMenu(e, [
+  openContextMenu(e, [
     {
       label: 'Unteraufgabe hinzufügen',
       action: () => {

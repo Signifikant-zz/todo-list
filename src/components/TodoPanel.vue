@@ -48,15 +48,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import draggable from 'vuedraggable'
-import AppContextMenu from '@/components/AppContextMenu.vue'
-import TodoItemRow from '@/components/TodoItemRow.vue'
-import { useTodoStore } from '@/composables/useTodoStore.ts'
+import { ref }                from 'vue'
+import draggable              from 'vuedraggable'
 
-const store = useTodoStore()
-const { selectedList, contextMenu } = store
-const newTodoText = ref('')
+import AppContextMenu         from '@/components/AppContextMenu.vue'
+import TodoItemRow            from '@/components/TodoItemRow.vue'
+import { useTodoStore }       from '@/composables/useTodoStore.ts'
+import { useContextMenu }     from '@/composables/useContextMenu'
+
+const store                   = useTodoStore()
+const { selectedList }        = store
+const { contextMenu }         = useContextMenu()
+
+const newTodoText             = ref('')
 
 const handleAddTodo = () => {
   if (!newTodoText.value.trim() || !selectedList.value) return

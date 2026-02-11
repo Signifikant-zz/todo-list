@@ -139,23 +139,45 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, useTemplateRef } from 'vue'
-import draggable from 'vuedraggable'
-import { useTodoStore } from '@/composables/useTodoStore'
+import {
+  ref,
+  onMounted,
+  onUnmounted,
+  useTemplateRef
+}                             from 'vue'
+import draggable              from 'vuedraggable'
 
-const store = useTodoStore()
-const { activeLists, inactiveLists, selectedListId, editingId, editBuffer, isArchiveExpanded, isActiveExpanded, isSelectedInArchive, isSelectedInActive } = store
+import { useTodoStore }       from '@/composables/useTodoStore'
 
-const sidebarRef = useTemplateRef<HTMLElement>('sidebarRef')
-const activeHeight = ref(350)
-const isResizingH = ref(false)
+const store                   = useTodoStore()
+const {
+  activeLists,
+  inactiveLists,
+  selectedListId,
+  editingId,
+  editBuffer,
+  isArchiveExpanded,
+  isActiveExpanded,
+  isSelectedInArchive,
+  isSelectedInActive
+}                             = store
 
-const onDragStart = () => { document.body.classList.add('is-dragging-active'); }
-const onDragEnd = () => { document.body.classList.remove('is-dragging-active'); }
+const sidebarRef              = useTemplateRef<HTMLElement>('sidebarRef')
+const activeHeight            = ref(350)
+const isResizingH             = ref(false)
 
-const checkMove = (evt: any) => !evt.relatedContext.element?.classList?.contains('no-drag');
+const onDragStart             = () => {
+  document.body.classList.add('is-dragging-active');
+}
 
-const startResizeH = () => {
+const onDragEnd               = () => {
+  document.body.classList.remove('is-dragging-active');
+}
+
+const checkMove               = (evt: any) =>
+    !evt.relatedContext.element?.classList?.contains('no-drag');
+
+const startResizeH            = () => {
   isResizingH.value = true;
   document.addEventListener('mousemove', onMouseMoveH);
   document.addEventListener('mouseup', stopResizeH);
@@ -163,13 +185,13 @@ const startResizeH = () => {
   document.body.style.cursor = 'row-resize';
 }
 
-const onMouseMoveH = (e: MouseEvent) => {
+const onMouseMoveH            = (e: MouseEvent) => {
   if (!isResizingH.value || !sidebarRef.value) return
   const rect = sidebarRef.value.getBoundingClientRect()
   activeHeight.value = Math.min(Math.max(200, e.clientY - rect.top), rect.height - 60)
 }
 
-const stopResizeH = () => {
+const stopResizeH             = () => {
   isResizingH.value = false
   localStorage.setItem('sidebarActiveHeight', activeHeight.value.toString())
   document.removeEventListener('mousemove', onMouseMoveH)
@@ -208,7 +230,19 @@ onUnmounted(() => {
 .list-section:not(.is-collapsed-pane) .drag-container-flex { border-color: transparent; background-color: transparent; }
 .is-collapsed-pane { overflow: visible; }
 
-.sidebar-header { display: flex; order: -1; z-index: 5; justify-content: space-between; align-items: center; padding: 15px 14px 10px 14px; flex-shrink: 0; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.sidebar-header {
+  display: flex;
+  order: -1;
+  z-index: 5;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 14px 10px 14px;
+  flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+}
 .sidebar-header h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-main); margin: 0; display: flex; align-items: center; }
 .sidebar-header.is-locked { cursor: default; }
 .sidebar-header.is-locked .chevron { opacity: 0.2; }
@@ -228,7 +262,20 @@ onUnmounted(() => {
 }
 
 /* LIST ITEMS */
-.list-item { display: flex; order: 1; align-items: center; padding: 12px; background: var(--bg-main); margin-bottom: 6px; border-radius: 6px; border: 1px solid var(--border-color); user-select: none; -webkit-user-select: none; cursor: pointer; position: relative; }
+.list-item {
+  display: flex;
+  order: 1;
+  align-items: center;
+  padding: 12px;
+  background: var(--bg-main);
+  margin-bottom: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  position: relative;
+}
 .list-item:hover { background: var(--accent-hover); }
 
 /* SELEKTIERTER ZUSTAND */
@@ -244,10 +291,12 @@ onUnmounted(() => {
   color: #ffffff;
 }
 
+.list-item:hover .menu-trigger { opacity: 0.6; }
+
 .is-collapsed-pane .drag-container-flex :deep(.ghost) { display: none !important; }
 
 .ghost {
-  order: 0;
+  order: 1;
   opacity: 0.4;
   background: var(--accent-blue) !important;
   border: 1px dashed var(--accent-dark) !important;
@@ -262,8 +311,6 @@ onUnmounted(() => {
 
 /* MENU TRIGGER */
 .menu-trigger { opacity: 0; background: none; border: none; cursor: pointer; color: inherit; transition: opacity 0.2s; flex-shrink: 0; }
-
-.list-item:hover .menu-trigger { opacity: 0.6; }
 
 .menu-trigger:hover { opacity: 1 !important; }
 

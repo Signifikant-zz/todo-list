@@ -18,8 +18,11 @@
 
 <script setup lang="ts">
 
-import { onMounted, onUnmounted } from 'vue'
-import { useTodoStore } from '@/composables/useTodoStore'
+import {
+  onMounted,
+  onUnmounted
+}                             from 'vue'
+import { useContextMenu }     from '@/composables/useContextMenu'
 
 const props = defineProps({
   // Variante A: Striktes Schließen bei Kante
@@ -29,7 +32,7 @@ const props = defineProps({
   radius: { type: Number, default: 40 }
 })
 
-const { contextMenu: state } = useTodoStore()
+const { contextMenu: state } = useContextMenu()
 
 // Handler für Radius-Check
 const checkDistance = (moveEvent: MouseEvent) => {

@@ -1,4 +1,5 @@
-import { ref, computed } from 'vue'
+import { ref, computed }      from 'vue'
+import { useContextMenu }     from '@/composables/useContextMenu'
 
 // --- INTERFACES ---
 export interface TodoItem {
@@ -18,13 +19,6 @@ export interface TodoList {
   todos: TodoItem[]
 }
 
-export interface ContextMenuOption {
-  label: string;
-  icon?: string;
-  action: () => void;
-  variant?: 'danger' | 'default';
-}
-
 // --- GLOBAL STATE (SINGLETON) ---
 // Diese Variablen existieren nur einmal in der gesamten App.
 const lists = ref<TodoList[]>([])
@@ -40,13 +34,6 @@ const undoAction = ref<{type: 'list' | 'todo', data: any, parentId?: string, ind
 const deleteTimeout = ref<ReturnType<typeof setTimeout> | null>(null)
 
 // --- UI & DRAG STATE (GLOBAL) ---
-export const contextMenu = ref({
-  show: false,
-  x: 0,
-  y: 0,
-  options: [] as ContextMenuOption[]
-})
-
 const isDragging = ref(false)
 const activeDropZoneId = ref<string | null>(null)
 let dropTimer: ReturnType<typeof setTimeout> | null = null
@@ -56,8 +43,9 @@ let dropTimer: ReturnType<typeof setTimeout> | null = null
  */
 export function useTodoStore() {
 
-  // --- COMPUTED PROPERTIES ---
+  const { openContextMenu }     = useContextMenu();
 
+  // --- COMPUTED PROPERTIES ---
   const activeLists = computed({
     get: () => lists.value.filter(l => l.isActive),
     set: (newList) => {
@@ -127,11 +115,6 @@ export function useTodoStore() {
   const selectList = (id: string) => {
     selectedListId.value = id
     saveToLocalStorage()
-  }
-
-  const openMenu = (e: MouseEvent, options: ContextMenuOption[]) => {
-    e.preventDefault();
-    contextMenu.value = { show: true, x: e.clientX, y: e.clientY, options };
   }
 
   const startEdit = (id: string, initialText: string) => {
@@ -239,7 +222,7 @@ export function useTodoStore() {
   };
 
   const openListContextMenu = (e: MouseEvent, list: TodoList) => {
-    openMenu(e, [
+    openContextMenu(e, [
       { label: 'Umbenennen', action: () => startEdit(list.id, list.title) },
       {
         label: list.isActive ? 'Archivieren' : 'Reaktivieren',
@@ -379,7 +362,6 @@ export function useTodoStore() {
     isActiveExpanded,
     showUndoToast,
     undoAction,
-    contextMenu,
     isDragging,
     activeDropZoneId,
 
@@ -394,7 +376,6 @@ export function useTodoStore() {
     saveToLocalStorage,
     loadFromLocalStorage,
     selectList,
-    openMenu,
     startEdit,
     cancelEdit,
     applyEdit,

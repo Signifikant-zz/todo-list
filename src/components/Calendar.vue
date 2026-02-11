@@ -16,8 +16,16 @@
 <script setup lang="ts">
 
 import { ref }                from 'vue';
+
 import { Calendar }           from 'v-calendar';
 import 'v-calendar/style.css';
+
+// import { useCalendarEntries } from '@/composables/useCalendarEntries'
+
+
+// const { entries }             = useCalendarEntries()
+// const { openContextMenu, openEntryModal } = useOverlayManager()
+// const range = ref({ start: new Date(), end: new Date() })
 
 const selectedDate = ref<Date | null>(null);
 const attributes = ref<any[]>([
