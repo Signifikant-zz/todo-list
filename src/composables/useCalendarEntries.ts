@@ -22,7 +22,7 @@ if (saved) {
   }))
 }
 
-// Speichern bei Änderungen
+// Automatisches Speichern bei änderung
 watch(entries, (newVal) => {
   localStorage.setItem('ui-calendar-entries', JSON.stringify(newVal))
 }, { deep: true })

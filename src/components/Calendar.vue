@@ -4,7 +4,9 @@
         :attributes="attributes"
         expanded
         trim-weeks
+        v-model.range="selectedRange"
         @dayclick="onDayClick"
+        @contextmenu.prevent="onDayRightClick"
     />
 
 <!--    <div v-if="selectedDate" class="selection-info">-->
@@ -20,14 +22,27 @@ import { ref }                from 'vue';
 import { Calendar }           from 'v-calendar';
 import 'v-calendar/style.css';
 
+import { useContextMenu }     from '@/composables/useContextMenu'
+import { useCalendarModal }   from '@/composables/useCalendarModal'
 // import { useCalendarEntries } from '@/composables/useCalendarEntries'
 
-
+const { openContextMenu }     = useContextMenu()
+const { openForNew }          = useCalendarModal()
 // const { entries }             = useCalendarEntries()
-// const { openContextMenu, openEntryModal } = useOverlayManager()
-// const range = ref({ start: new Date(), end: new Date() })
+
+const selectedRange           = ref({ start: new Date(), end: new Date() })
+
+// const attributes = computed(() => {
+//   return entries.value.map(entry => ({
+//     key: entry.id,
+//     highlight: { color: entry.color, fillMode: 'light' },
+//     dates: { start: entry.start, end: entry.end },
+//     popover: { label: entry.title }
+//   }))
+// })
 
 const selectedDate = ref<Date | null>(null);
+
 const attributes = ref<any[]>([
   {
     key: 'today',
@@ -43,6 +58,35 @@ const onDayClick = (day: any) => {
   selectedDate.value = day.date;
   console.log('Tag ausgewählt für Editiermodus:', day.id); // Format YYYY-MM-DD
 };
+
+const onDayRightClick = (event: MouseEvent) => {
+  // 1. Finde das Element unter der Maus, das ein Kalendertag ist
+  const target = event.target as HTMLElement;
+  const dayEl = target.closest('.vc-day'); // Diese Klasse nutzt V-Calendar intern
+
+  if (!dayEl) return;
+
+
+  // 2. Suche die Klasse, die das Datum enthält (z.B. "id-2026-02-16")
+  const dateClass = Array.from(dayEl.classList).find(cls => cls.startsWith('id-'));
+
+  if (dateClass) {
+    const dateStr = dateClass.replace('id-', ''); // Extrahiert "2026-02-16"
+    const clickedDate = new Date(dateStr);
+
+    // 3. Markierung aktualisieren (Range auf diesen einen Tag setzen)
+    selectedRange.value = { start: clickedDate, end: clickedDate };
+
+    // 4. Kontextmenü mit dem nativen Event öffnen
+    openContextMenu(event, [
+      {
+        label: 'Neuer Termin',
+        action: () => openForNew(selectedRange.value)
+      }
+    ]);
+  }
+};
+
 </script>
 
 <style scoped>

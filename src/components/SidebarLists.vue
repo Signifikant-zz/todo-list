@@ -4,8 +4,10 @@
         class="list-section active-pane"
         :class="{ 'is-collapsed-pane': !isActiveExpanded, 'no-transition': isResizingH }"
         :style="isActiveExpanded
-          ? (isArchiveExpanded ? { flex: `0 0 ${activeHeight}px` } : { flex: '1 1 0%' })
-          : { flex: '0 0 64px' }"
+          ? (isArchiveExpanded
+              ? { height: `${activeHeight}px`, flex: '0 0 auto' }
+              : { height: '100%', flex: '1 1 auto' }) /* Nimmt alles ein, wenn Archiv zu */
+          : { height: '64px', flex: '0 0 auto' }"
     >
       <draggable
           v-model="activeLists"
@@ -85,7 +87,11 @@
     <section
         class="list-section archive-pane"
         :class="{ 'is-collapsed-pane': !isArchiveExpanded, 'no-transition': isResizingH }"
-        :style="isArchiveExpanded ? { flex: '1 1 0%' } : { flex: '0 0 64px' }"
+        :style="isArchiveExpanded
+          ? (isActiveExpanded
+              ? { height: `calc(100% - ${activeHeight}px - 8px)`, flex: '0 0 auto' }
+              : { height: '100%', flex: '1 1 auto' }) /* Nimmt alles ein, wenn Oben zu */
+          : { height: '64px', flex: '0 0 auto' }"
     >
       <draggable
           v-model="inactiveLists"
@@ -185,10 +191,21 @@ const startResizeH            = () => {
   document.body.style.cursor = 'row-resize';
 }
 
-const onMouseMoveH            = (e: MouseEvent) => {
+const onMouseMoveH = (e: MouseEvent) => {
   if (!isResizingH.value || !sidebarRef.value) return
+
   const rect = sidebarRef.value.getBoundingClientRect()
-  activeHeight.value = Math.min(Math.max(200, e.clientY - rect.top), rect.height - 60)
+  const totalHeight = rect.height
+  const minActiveHeight = 200 // Mindesthöhe für die obere Liste (optional)
+  const minArchiveHeight = 120
+  const resizerHeight = 8
+
+  // Die neue Höhe für den oberen Teil darf maximal:
+  // Gesamthöhe - Platz fürs Archiv - Platz für Resizer sein
+  const maxHeight = totalHeight - minArchiveHeight - resizerHeight
+
+  // Wir begrenzen activeHeight zwischen einem sinnvollen Minimum und dem berechneten Maximum
+  activeHeight.value = Math.min(Math.max(minActiveHeight, e.clientY - rect.top), maxHeight)
 }
 
 const stopResizeH             = () => {
@@ -216,7 +233,18 @@ onUnmounted(() => {
 
 <style scoped>
 .sidebar-layout-wrapper { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg-sidebar); }
-.list-section { display: flex; flex-direction: column; min-height: 0; transition: flex 0.5s ease, background-color 0.5s ease; position: relative; overflow: hidden; }
+
+.list-section {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  flex-grow: 0;
+  min-height: 0;
+  transition: height 0.5s ease, flex 0.5s ease, background-color 0.5s ease;
+  position: relative;
+  overflow: hidden;
+}
+
 .no-transition { transition: none !important; }
 
 .drag-container-flex {
