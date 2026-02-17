@@ -54,6 +54,8 @@
         >
           <Agenda />
         </section>
+
+        <CalendarEntryModal />
       </section>
     </div>
 
@@ -78,6 +80,7 @@ import TodoPanel              from '@/components/TodoPanel.vue'
 import UndoToast              from '@/components/UndoToast.vue'
 import Agenda                 from '@/components/Agenda.vue'
 import Calendar               from '@/components/Calendar.vue'
+import CalendarEntryModal     from '@/components/CalendarEntryModal.vue'
 
 import { useCalendar }        from '@/composables/useCalendar'
 
@@ -351,6 +354,7 @@ const appStyle = computed<CSSProperties>(() => ({
 }
 
 .calendar-panel {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;

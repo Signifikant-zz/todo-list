@@ -12,28 +12,39 @@ export interface CalendarEntry {
 
 const entries = ref<CalendarEntry[]>([])
 
-// Laden aus LocalStorage
-const saved = localStorage.getItem('ui-calendar-entries')
+// Laden
+const saved = localStorage.getItem('calendar-entries')
 if (saved) {
-  entries.value = JSON.parse(saved).map((e: any) => ({
+  const parsed = JSON.parse(saved)
+  entries.value = parsed.map((e: any) => ({
     ...e,
     start: new Date(e.start),
     end: new Date(e.end)
   }))
 }
 
-// Automatisches Speichern bei änderung
-watch(entries, (newVal) => {
-  localStorage.setItem('ui-calendar-entries', JSON.stringify(newVal))
+// automatisches speichern
+watch(entries, () => {
+  localStorage.setItem('calendar-entries', JSON.stringify(entries.value))
 }, { deep: true })
 
 export function useCalendarEntries() {
-  const addEntry = (entry: CalendarEntry) => {
-    entries.value.push(entry)
+  const addEntry = (entry: Omit<CalendarEntry, 'id'>) => {
+    entries.value.push({ ...entry, id: Date.now().toString() })
   }
 
-  return {
-    entries,
-    addEntry
+  const updateEntry = (id: string, updates: Partial<CalendarEntry>) => {
+    const index = entries.value.findIndex(e => e.id === id)
+    if (index !== -1) {
+      // Wir nehmen das alte Objekt (entries.value[index])
+      // und mergen die Updates drüber.
+      // Mit "as CalendarEntry" bestätigen wir, dass das Ergebnis wieder vollständig ist.
+      entries.value[index] = {
+        ...entries.value[index],
+        ...updates
+      } as CalendarEntry
+    }
   }
+
+  return { entries, addEntry, updateEntry }
 }

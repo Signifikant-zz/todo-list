@@ -15,10 +15,26 @@ export function useCalendarModal() {
     isOpen.value = true
   }
 
+  const openForEdit = (entry: CalendarEntry) => {
+    editData.value = {
+      title: entry.title,
+      start: entry.start,
+      end: entry.end,
+      color: entry.color,
+    }
+    isOpen.value = true
+  }
+
   const close = () => {
     isOpen.value = false
     editData.value = null
   }
 
-  return { isOpen, editData, openForNew, close }
+  return {
+    isOpen,
+    editData,
+    openForNew,
+    openForEdit,
+    close
+  }
 }
