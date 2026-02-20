@@ -23,8 +23,9 @@
     cursor: default;
 }
 
-.todo-item-container .todo-row:hover{
-    background-color: var(--accent-hover);
+.todo-item-container .todo-row:hover,
+.is-active-context {
+    background-color: var(--accent-hover) !important;
 }
 
 .sub-todos-wrapper {
@@ -149,7 +150,8 @@
     cursor: pointer;
 }
 
-.todo-row:hover .menu-trigger-btn {
+.todo-row:hover .menu-trigger-btn,
+.is-active-context .menu-trigger-btn {
     opacity: 0.6;
 }
 

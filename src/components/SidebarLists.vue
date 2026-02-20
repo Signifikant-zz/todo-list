@@ -45,7 +45,7 @@
           <div
               v-show="isActiveExpanded"
               class="list-item"
-              :class="{ 'is-selected': selectedListId === element.id }"
+              :class="{ 'is-selected': selectedListId === element.id, 'is-active-context': contextMenu.activeItem === element }"
               @click="store.selectList(element.id)"
               @contextmenu.prevent="store.openListContextMenu($event, element)"
           >
@@ -123,7 +123,13 @@
         </template>
 
         <template #item="{ element }">
-          <div v-show="isArchiveExpanded" class="list-item is-done" :class="{ 'is-selected': selectedListId === element.id }" @click="store.selectList(element.id)" @contextmenu.prevent="store.openListContextMenu($event, element)">
+          <div
+            v-show="isArchiveExpanded"
+            class="list-item is-done"
+            :class="{ 'is-selected': selectedListId === element.id, 'is-active-context': contextMenu.activeItem === element }"
+            @click="store.selectList(element.id)"
+            @contextmenu.prevent="store.openListContextMenu($event, element)"
+          >
             <span class="drag-handle">⠿</span>
             <div class="title-container">
               <span class="title">{{ element.title }}</span>
@@ -154,8 +160,12 @@ import {
 import draggable              from 'vuedraggable'
 
 import { useTodoStore }       from '@/composables/useTodoStore'
+import { useContextMenu }     from '@/composables/useContextMenu'
+
+const { contextMenu }         = useContextMenu()
 
 const store                   = useTodoStore()
+
 const {
   activeLists,
   inactiveLists,
@@ -304,7 +314,10 @@ onUnmounted(() => {
   cursor: pointer;
   position: relative;
 }
-.list-item:hover { background: var(--accent-hover); }
+.list-item:hover,
+.is-active-context {
+  background: var(--accent-hover);
+}
 
 /* SELEKTIERTER ZUSTAND */
 .list-item.is-selected { background-color: var(--accent-dark); border-color: var(--accent-dark); color: #ffffff; }
@@ -319,7 +332,10 @@ onUnmounted(() => {
   color: #ffffff;
 }
 
-.list-item:hover .menu-trigger { opacity: 0.6; }
+.list-item:hover .menu-trigger,
+.is-active-context .menu-trigger {
+  opacity: 0.6;
+}
 
 .is-collapsed-pane .drag-container-flex :deep(.ghost) { display: none !important; }
 

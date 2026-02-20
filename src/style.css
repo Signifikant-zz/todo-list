@@ -52,6 +52,16 @@
     --hover-transform: translateX(4px);
     --lists-width: 300px;
     --todos-width: 400px;
+
+    /* Kalender Farben */
+    --calendar-color-1: #bae6fd;
+    --calendar-color-2: #bbf7d0;
+    --calendar-color-3: #fecdd3;
+    --calendar-color-4: #fef3c7;
+    --calendar-color-5: #e9d5ff;
+    --calendar-color-6: #3b82f6;
+    --calendar-color-7: #10b981;
+    --calendar-color-8: #ef4444;
 }
 
 html, body, #app, ul, h1 {
@@ -94,5 +104,15 @@ html, body, #app, ul, h1 {
     .app-inline-input {
         font-size: 16px;
     }
+}
+
+.is-locked,
+.is-locked label,
+.is-disabled,
+.is-disabled .time-field,
+input:disabled,
+input:disabled + label {
+    cursor: default !important; /* oder 'not-allowed' */
+    pointer-events: none;
 }
 

@@ -3,8 +3,14 @@ import { ref, watch } from 'vue'
 export interface CalendarEntry {
   id: string
   title: string
-  start: Date
-  end: Date
+  // Datumsangaben (rein für den Tag, Zeitanteil wird ignoriert)
+  startDate: Date
+  endDate: Date
+  // Optionale Uhrzeiten
+  startTime?: string; // Format "HH:mm"
+  endTime?: string;   // Format "HH:mm"
+  isFullDay: boolean;
+  isDone: boolean;
   color: string
   listId?: string
   todoId?: string
@@ -30,7 +36,12 @@ watch(entries, () => {
 
 export function useCalendarEntries() {
   const addEntry = (entry: Omit<CalendarEntry, 'id'>) => {
-    entries.value.push({ ...entry, id: Date.now().toString() })
+    const newEntry = {
+      ...entry,
+      id: crypto.randomUUID()
+    }
+    entries.value.push(newEntry)
+    return newEntry
   }
 
   const updateEntry = (id: string, updates: Partial<CalendarEntry>) => {
@@ -46,5 +57,20 @@ export function useCalendarEntries() {
     }
   }
 
-  return { entries, addEntry, updateEntry }
+  const deleteEntry = (id: string) => {
+    entries.value = entries.value.filter(e => e.id !== id)
+  }
+
+  const toggleDone = (id: string) => {
+    const entry = entries.value.find(e => e.id === id)
+    if (entry) entry.isDone = !entry.isDone
+  }
+
+  return {
+    entries,
+    addEntry,
+    updateEntry,
+    deleteEntry,
+    toggleDone
+  }
 }

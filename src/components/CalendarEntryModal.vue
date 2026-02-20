@@ -3,12 +3,82 @@
     <div class="modal-card">
       <h2>{{ editData?.id ? 'Termin bearbeiten' : 'Neuer Termin' }}</h2>
 
-      <div class="form-body">
+      <div v-if="editData" class="form-body">
+
+        <div class="form-row">
+          <label>Datum</label>
+          <DatePicker
+              v-model.range="dateRange"
+              :columns="1"
+              :popover="{ visibility: 'click' }"
+          >
+            <template #default="{ inputValue, inputEvents }">
+              <div class="datepicker-trigger-box" v-on="inputEvents.start">
+                <span class="date-text">{{ inputValue.start }}</span>
+                <span v-if="dateRange.start.getTime() !== dateRange.end.getTime()" class="date-separator">→</span>
+                <span v-if="dateRange.start.getTime() !== dateRange.end.getTime()" class="date-text">{{ inputValue.end }}</span>
+                <div class="click-filler"></div>
+              </div>
+            </template>
+          </DatePicker>
+        </div>
+
+        <div class="form-row time-row">
+          <div
+              class="field"
+              :class="{ 'is-locked': isMultiDay }"
+          >
+            <label>Ganztägig</label>
+            <div class="input-wrapper">
+              <div class="toggle-switch">
+                <input
+                    type="checkbox"
+                    v-model="editData.isFullDay"
+                    id="fullDayToggle"
+                    @change="toggleFullDay"
+                    :disabled="isMultiDay"
+                />
+                <label for="fullDayToggle"></label>
+              </div>
+            </div>
+          </div>
+
+          <div
+              class="field time-inputs"
+              :class="{ 'is-locked': editData.isFullDay || isMultiDay }"
+          >
+            <label>Uhrzeit</label>
+            <div
+                class="input-wrapper"
+            >
+              <div class="time-group" :class="{ 'is-disabled': editData.isFullDay || isMultiDay }">
+                <input
+                    type="time"
+                    v-model="editData.startTime"
+                    :disabled="editData.isFullDay || isMultiDay"
+                    @input="onStartTimeInput"
+                    class="time-field"
+                />
+                <span class="sep">-</span>
+                <input
+                    type="time"
+                    v-model="editData.endTime"
+                    :disabled="editData.isFullDay || isMultiDay || !editData.startTime"
+                    class="time-field"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="form-row">
           <input
+              ref="titleInputRef"
               v-model="editData!.title"
               placeholder="Titel hinzufügen..."
               class="title-input"
+              :class="{ 'title-error': hasTitleError }"
+              @input="onTitleInput"
           />
         </div>
 
@@ -69,13 +139,12 @@
                   @change="addNewColor"
               />
             </button>
-
           </div>
         </div>
       </div>
 
       <div class="actions">
-        <button class="cancel-btn" @click="close">Abbrechen</button>
+        <button class="cancel-btn" @click="closeAndResetError">Abbrechen</button>
         <button class="save-btn" @click="save">Speichern</button>
       </div>
     </div>
@@ -83,40 +152,62 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef, onMounted } from 'vue'
-import { useCalendarModal } from '@/composables/useCalendarModal'
+import {
+  ref,
+  computed,
+  watch,
+  useTemplateRef,
+  onMounted
+} from 'vue'
+
+import { DatePicker }         from 'v-calendar';
+
+import { useCalendarModal }   from '@/composables/useCalendarModal'
 import { useCalendarEntries } from '@/composables/useCalendarEntries'
-import { useTodoStore } from '@/composables/useTodoStore'
-import { useContextMenu } from '@/composables/useContextMenu'
+import { useTodoStore }       from '@/composables/useTodoStore'
+import { useContextMenu }     from '@/composables/useContextMenu'
 
-const { isOpen, editData, close } = useCalendarModal()
-const { addEntry, updateEntry } = useCalendarEntries()
-const { openContextMenu } = useContextMenu()
-const todoStore = useTodoStore()
-const nativePicker = useTemplateRef<HTMLInputElement>('nativePicker')
+const {
+  isOpen,
+  editData,
+  close
+}                             = useCalendarModal()
 
-const STORAGE_KEY = 'calendar-available-colors'
-const defaultList = ['#bae6fd', '#bbf7d0', '#fecdd3', '#fef3c7', '#e9d5ff', '#3b82f6', '#10b981', '#ef4444']
+const {
+  addEntry,
+  updateEntry
+}                             = useCalendarEntries()
+
+const { openContextMenu }     = useContextMenu()
+const todoStore               = useTodoStore()
+const nativePicker            = useTemplateRef<HTMLInputElement>('nativePicker')
+
+const titleInputRef           = useTemplateRef<HTMLInputElement>('titleInputRef')
+const hasTitleError           = ref(false)
+
+const STORAGE_KEY             = 'calendar-available-colors'
+const defaultList             = [
+  'var(--calendar-color-1)',
+  'var(--calendar-color-2)',
+  'var(--calendar-color-3)',
+  'var(--calendar-color-4)',
+  'var(--calendar-color-5)',
+  'var(--calendar-color-6)',
+  'var(--calendar-color-7)',
+  'var(--calendar-color-8)'
+]
 const allColors = ref<string[]>([])
-
-onMounted(() => {
-  const saved = localStorage.getItem(STORAGE_KEY)
-  allColors.value = saved ? JSON.parse(saved) : defaultList
-})
 
 const saveColors = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(allColors.value))
 
 const triggerColorPicker = () => {
   if (nativePicker.value) {
-    // Wir verzichten auf die manuelle Positionierung per JS,
-    // da dies oft zu Fehlberechnungen führt.
     nativePicker.value.click()
   }
 }
 
 const addNewColor = (e: Event) => {
   const val = (e.target as HTMLInputElement).value
-  // Da @change genutzt wird, feuert dies erst beim Bestätigen im Picker-Fenster
   if (!allColors.value.includes(val)) {
     allColors.value.push(val)
     saveColors()
@@ -126,10 +217,18 @@ const addNewColor = (e: Event) => {
 
 const openColorMenu = (e: MouseEvent, color: string) => {
   openContextMenu(e, [
-    { label: 'Farbe entfernen', variant: 'danger', action: () => {
+    {
+      label: 'Farbe entfernen',
+      variant: 'danger',
+      disabled: allColors.value.length <= 1,
+      action: () => {
         allColors.value = allColors.value.filter(c => c !== color)
         saveColors()
-      }}
+        if (editData.value?.color === color) {
+          editData.value.color = allColors.value[0]
+        }
+      }
+    }
   ])
 }
 
@@ -141,13 +240,92 @@ const availableTodos = computed(() => {
 })
 
 const save = () => {
-  if (!editData.value?.title) return
-  editData.value.id ? updateEntry(editData.value.id as string, editData.value as any) : addEntry(editData.value as any)
+  if (!editData.value?.title || editData.value.title.trim() === '') {
+    hasTitleError.value = true;
+    if (titleInputRef.value) titleInputRef.value.focus();
+    return;
+  }
+
+  const startDate = editData.value.startDate ? new Date(editData.value.startDate) : new Date();
+  const endDate = editData.value.endDate ? new Date(editData.value.endDate) : startDate;
+
+  // Erstelle eine saubere Kopie des Objekts
+  const entryToSave = {
+    ...editData.value,
+    startDate: startDate,
+    endDate: endDate,
+    title: editData.value.title.trim()
+  };
+
+  // Speichere die Kopie statt des reaktiven editData
+  if (entryToSave.id) {
+    updateEntry(entryToSave.id as string, entryToSave as any);
+  } else {
+    addEntry(entryToSave as any);
+  }
+
+  close();
+};
+
+const onTitleInput = () => {
+  if (hasTitleError.value) {
+    hasTitleError.value = false
+  }
+}
+
+const closeAndResetError = () => {
+  hasTitleError.value = false
   close()
 }
+
+const dateRange = computed({
+  get: () => ({
+    start: editData.value?.startDate || new Date(),
+    end: editData.value?.endDate || new Date()
+  }),
+  set: (val: any) => {
+    if (editData.value && val) {
+      editData.value.startDate = val.start
+      editData.value.endDate = val.end
+    }
+  }
+})
+
+const onStartTimeInput = () => {
+  if (editData.value?.startTime && !editData.value.endTime) {
+    editData.value.endTime = editData.value.startTime
+  }
+}
+
+const toggleFullDay = () => {
+  if (editData.value?.isFullDay) {
+    editData.value.startTime = undefined
+    editData.value.endTime = undefined
+  }
+}
+
+const isMultiDay = computed(() => {
+  if (!editData.value?.startDate || !editData.value?.endDate) return false
+  const s = new Date(editData.value.startDate).setHours(0,0,0,0)
+  const e = new Date(editData.value.endDate).setHours(0,0,0,0)
+  return s !== e
+})
+
+watch(isMultiDay, (newVal) => {
+  if (newVal && editData.value) {
+    editData.value.isFullDay = true
+    toggleFullDay()
+  }
+})
+
+onMounted(() => {
+  const saved = localStorage.getItem(STORAGE_KEY)
+  allColors.value = saved ? JSON.parse(saved) : defaultList
+})
 </script>
 
 <style scoped>
+/* --- 1. BASIS LAYOUT --- */
 .modal-overlay {
   position: absolute;
   inset: 0;
@@ -178,12 +356,23 @@ h2 {
   font-weight: 600;
   cursor: default;
 }
-.form-body { display: flex; flex-direction: column; gap: 1.2rem; }
 
-/* Titel Input mit blauem Fokus */
+.form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+/* --- 2. FORMULAR ELEMENTE --- */
 .title-input {
-  width: 100%; padding: 8px 0; border: none; border-bottom: 1px solid var(--border-color);
-  font-size: 1.1rem; color: var(--text-main); outline: none; background: transparent;
+  width: 100%;
+  padding: 8px 0;
+  border: none;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 1.1rem;
+  color: var(--text-main);
+  outline: none;
+  background: transparent;
   transition: border-color 0.2s ease;
 }
 
@@ -191,15 +380,41 @@ h2 {
   border-bottom-color: var(--primary);
 }
 
-.form-row.vertical { display: flex; flex-direction: column; gap: 1rem; }
-.field { display: flex; flex-direction: column; gap: 4px; }
-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
+.title-input.title-error {
+  border-bottom-color: var(--color-danger);
+}
 
-/* Select Styling */
+.form-row.vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
 .app-select {
-  padding: 8px; border-radius: 4px; border: 1px solid var(--border-color);
-  background: var(--bg-sidebar); color: var(--text-main); font-size: 0.9rem;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-sidebar);
+  color: var(--text-main);
+  font-size: 0.9rem;
   width: 100%;
+  cursor: pointer;
+}
+.app-select:disabled {
+  cursor: default;
 }
 
 .app-select:focus {
@@ -207,22 +422,159 @@ label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: v
   outline: none;
 }
 
-.color-grid { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; align-items: center; }
+/* --- 3. DATUM & ZEIT --- */
+.datepicker-trigger-box {
+  display: flex;
+  align-items: center;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-color);
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  min-height: 42px;
+  transition: border-color 0.2s;
+}
+
+.datepicker-trigger-box:hover {
+  border-color: var(--primary);
+}
+
+.date-text {
+  font-size: 0.95rem;
+  color: var(--text-main);
+}
+
+.date-separator {
+  margin: 0 8px;
+  color: var(--text-muted);
+}
+
+.click-filler {
+  flex: 1;
+  height: 100%;
+}
+
+.time-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.input-wrapper {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+}
+
+.time-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-sidebar);
+  padding: 4px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  transition: opacity 0.2s;
+}
+
+.time-group.is-disabled {
+  opacity: 0.4;
+  background: var(--bg-main);
+  cursor: not-allowed;
+}
+
+.time-field {
+  border: none !important;
+  background: transparent !important;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.9rem;
+  padding: 4px 0;
+  width: 75px;
+  outline: none;
+  cursor: pointer;
+}
+
+/* --- 4. MODERN SWITCH --- */
+.toggle-switch {
+  position: relative;
+  width: 40px;
+  height: 20px;
+}
+
+.toggle-switch input {
+  display: none;
+}
+
+.toggle-switch label {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: #cbd5e1;
+  transition: 0.3s;
+  border-radius: 20px;
+}
+
+.toggle-switch label:before {
+  position: absolute;
+  content: "";
+  height: 14px;
+  width: 14px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: 0.3s;
+  border-radius: 50%;
+}
+
+.toggle-switch input:checked + label {
+  background-color: var(--primary);
+}
+
+.toggle-switch input:checked + label:before {
+  transform: translateX(20px);
+}
+
+.field.is-locked {
+  opacity: 0.6;
+}
+
+/* --- 5. FARBEN & AKTIONEN --- */
+.color-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 8px;
+  align-items: center;
+}
 
 .color-dot-outer {
-  width: 34px; height: 34px; display: grid; place-items: center;
-  border: 2px solid transparent; border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: 50%;
   transition: border-color 0.2s ease;
 }
 
-.color-dot-outer.active { border-color: var(--primary); }
+.color-dot-outer.active {
+  border-color: var(--primary);
+}
 
-.color-dot { width: 24px; height: 24px; border-radius: 50%; border: none; cursor: pointer; padding: 0; }
+.color-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
 
-/* Zentriertes Plus im Kreis */
 .add-color-btn {
   position: relative;
-  width: 26px; height: 26px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: 1px dashed var(--text-muted);
   background: transparent;
@@ -239,7 +591,7 @@ label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: v
 
 .add-color-btn span {
   display: inline-block;
-  transform: translateX(0.5px); /* Feinjustierung für optische Mitte */
+  transform: translateX(0.5px);
 }
 
 .hidden-picker {
@@ -248,17 +600,47 @@ label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: v
   height: 100%;
   opacity: 0;
   cursor: pointer;
-  pointer-events: none; /* Klick geht durch auf den Button, aber Picker-Dialog orientiert sich hier */
+  pointer-events: none;
   left: 0;
   top: 0;
 }
 
-.actions { display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.5rem; }
-button { padding: 10px 20px; border-radius: var(--radius); cursor: pointer; font-weight: 500; transition: all 0.2s ease; }
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
 
-.cancel-btn { background: transparent; border: 1px solid var(--border-color); color: var(--text-muted); }
-.cancel-btn:hover { background: var(--bg-sidebar); border-color: #cbd5e1; color: var(--text-main); }
+button {
+  padding: 10px 20px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
 
-.save-btn { background: var(--primary); color: white; border: none; opacity: 0.9; }
-.save-btn:hover { opacity: 1; filter: brightness(1.05); }
+.cancel-btn {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+}
+
+.cancel-btn:hover {
+  background: var(--bg-sidebar);
+  border-color: #cbd5e1;
+  color: var(--text-main);
+}
+
+.save-btn {
+  background: var(--primary);
+  color: white;
+  border: none;
+  opacity: 0.9;
+}
+
+.save-btn:hover {
+  opacity: 1;
+  filter: brightness(1.05);
+}
 </style>

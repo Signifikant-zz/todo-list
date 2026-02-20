@@ -229,7 +229,7 @@ export function useTodoStore() {
         action: () => { list.isActive = !list.isActive; saveToLocalStorage(); }
       },
       { label: 'Löschen', variant: 'danger', action: () => deleteWithUndo('list', list) }
-    ]);
+    ], list);
   };
 
   const initSidebarState = () => {
@@ -390,9 +390,9 @@ export function useTodoStore() {
     finishListEdit,
     toggleActiveLists,
     toggleArchive,
+    openListContextMenu,
     handleCreateList,
     getListProgress,
-    openListContextMenu,
     initSidebarState,
     requestDropZone,
     handleCheckboxChange

@@ -16,29 +16,41 @@
             v-for="entry in sortedEntries"
             :key="entry.id"
             class="entry-item"
-            :class="{ 'has-link': entry.listId }"
-            @click="openForEdit(entry)"
+            :class="{ 'has-link': entry.listId, 'is-active-context': contextMenu.activeItem === entry }"
             @contextmenu.prevent="e => openEntryMenu(e, entry)"
         >
           <div class="color-indicator" :style="{ backgroundColor: entry.color }"></div>
 
           <div class="entry-info">
-            <span class="entry-date">{{ formatDate(entry.start) }}</span>
-            <span class="entry-title">
-              {{ entry.title }}
-              <span
-                  v-if="entry.listId"
-                  class="link-icon"
-                  @click.stop="goToRelation(entry)"
-                  title="Zur Liste springen"
-              >
-                ↗
+            <div class="entry-time-block">
+              <span class="entry-date">{{ formatDate(entry.startDate) }}</span>
+
+              <span v-if="entry.isFullDay" class="entry-all-day">Ganztägig</span>
+
+              <div class="entry-time-detail">
+                {{ entry.startTime }}<template v-if="entry.endTime && entry.endTime !== entry.startTime">&thinsp;–&thinsp;{{ entry.endTime }}</template>
+              </div>
+            </div>
+
+            <div class="entry-main">
+              <span class="entry-title">
+                {{ entry.title }}
+                <span
+                    v-if="entry.listId"
+                    class="link-icon"
+                    @click.stop="goToRelation(entry)"
+                    title="Zur Liste springen"
+                >
+                  ↗
+                </span>
               </span>
-            </span>
+            </div>
           </div>
 
           <button class="more-btn" @click.stop="e => openEntryMenu(e, entry)">
-            ⋮
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+              <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+            </svg>
           </button>
         </div>
       </div>
@@ -54,18 +66,35 @@ import { useCalendarModal }   from '@/composables/useCalendarModal'
 import { useTodoStore }       from '@/composables/useTodoStore'
 import { useContextMenu }     from '@/composables/useContextMenu'
 
-const { isAgendaExpanded, toggleAgenda } = useCalendar()
-const { entries, deleteEntry }           = useCalendarEntries()
-const { openForEdit }                    = useCalendarModal()
-const { selectList }                     = useTodoStore()
-const { openContextMenu }                = useContextMenu()
+const {
+  isAgendaExpanded,
+  toggleAgenda
+}                             = useCalendar()
+const {
+  entries,
+  deleteEntry
+}                             = useCalendarEntries()
+const { openForEdit }         = useCalendarModal()
+const { selectList }          = useTodoStore()
+const {
+  openContextMenu,
+  contextMenu
+}                             = useContextMenu()
 
 const sortedEntries = computed(() => {
-  return [...entries.value].sort((a, b) => a.start.getTime() - b.start.getTime())
-})
+  return [...entries.value].sort((a, b) => {
+    const timeA = a.startDate ? new Date(a.startDate).getTime() : 0;
+    const timeB = b.startDate ? new Date(b.startDate).getTime() : 0;
+    return timeA - timeB;
+  });
+});
 
-const formatDate = (d: Date) => {
-  return d.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })
+const formatDate = (d: any) => {
+  if (!d || !(d instanceof Date || !isNaN(Date.parse(d)))) {
+    return '??.??.'; // Fallback, falls das Datum kaputt ist
+  }
+  const dateObj = new Date(d);
+  return dateObj.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' });
 }
 
 const goToRelation = (entry: any) => {
@@ -79,7 +108,7 @@ const openEntryMenu = (e: MouseEvent, entry: any) => {
   openContextMenu(e, [
     { label: 'Bearbeiten', action: () => openForEdit(entry) },
     { label: 'Löschen', variant: 'danger', action: () => deleteEntry(entry.id) }
-  ])
+  ], entry)
 }
 </script>
 
@@ -110,33 +139,66 @@ h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-main); margin: 0; di
   align-items: center;
   gap: 12px;
   padding: 8px 11px;
-  cursor: pointer;
+  cursor: default;
   transition: background 0.2s;
   border-radius: var(--radius);
   position: relative;
 }
 
-.entry-item:hover { background: var(--accent-hover); }
+.entry-item:hover, .is-active-context { background: var(--accent-hover); }
 
 .color-indicator {
   width: 4px;
-  height: 20px;
+  height: 24px; /* Etwas höher für das zweizeilige Layout */
   border-radius: 2px;
   flex-shrink: 0;
 }
 
+/* Struktur-Anpassung */
 .entry-info {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex: 1;
   min-width: 0;
+  gap: 12px;
+}
+
+.entry-time-block {
+  width: 65px; /* Feste Breite sorgt für Fluchtlinie des Titels */
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
 }
 
 .entry-date {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.entry-time-detail,
+.entry-all-day {
+  font-size: 0.7rem;
   color: var(--text-muted);
-  width: 45px;
-  flex-shrink: 0;
+}
+
+.entry-time-detail {
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.3px;
+}
+
+.time-sep {
+  opacity: 0.7;
+  font-size: 0.65rem;
+}
+
+.entry-main {
+  flex: 1;
+  min-width: 0;
 }
 
 .entry-title {
@@ -146,6 +208,8 @@ h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-main); margin: 0; di
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
 }
 
 .link-icon {
@@ -153,12 +217,12 @@ h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-main); margin: 0; di
   margin-left: 6px;
   font-size: 0.85rem;
   color: var(--primary);
-  opacity: 0.4;
+  opacity: 0.6;
   transition: opacity 0.2s;
   cursor: pointer;
 }
 
-.entry-item:hover .link-icon { opacity: 1; }
+.entry-item .link-icon:hover { opacity: 1; }
 
 .more-btn {
   background: none;
@@ -171,7 +235,11 @@ h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-main); margin: 0; di
   transition: opacity 0.2s;
 }
 
-.entry-item:hover .more-btn { opacity: 1; }
+.entry-item:hover .more-btn { opacity: 0.6; }
+
+.entry-item .more-btn:hover,
+.is-active-context .more-btn
+{ opacity: 1; }
 
 .empty-state {
   padding: var(--spacing-m);

@@ -10,8 +10,9 @@
         v-for="(option, index) in state.options"
         :key="index"
         class="menu-item"
-        :class="option.variant"
-        @click="runAction(option.action)"
+        :class="[option.variant, { 'is-disabled': option.disabled }]"
+        :disabled="option.disabled"
+        @click="!option.disabled && runAction(option.action)"
     >
       {{ option.label }}
     </div>
@@ -36,7 +37,10 @@ const props                   = defineProps({
   radius: { type: Number, default: 40 }
 })
 
-const { contextMenu: state }  = useContextMenu()
+const {
+  contextMenu: state,
+  closeContextMenu
+}                             = useContextMenu()
 const menuRef                 = useTemplateRef<HTMLElement>('menuRef')
 const adjustedPos             = ref({ x: state.value.x, y: state.value.y })
 const isPositioned            = ref(false)
@@ -68,7 +72,7 @@ const calculatePosition = () => {
 }
 
 const closeMenu = () => {
-  state.value.show = false
+  closeContextMenu()
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur();
   }
@@ -80,15 +84,14 @@ const handleKeyDown = (e: KeyboardEvent) => {
   }
 }
 
-// ... Distance Check & MouseLeave unverändert ...
 const checkDistance = (moveEvent: MouseEvent) => {
   if (!menuRef.value) return
   const rect = menuRef.value.getBoundingClientRect()
   const dx = Math.max(rect.left - moveEvent.clientX, 0, moveEvent.clientX - rect.right)
   const dy = Math.max(rect.top - moveEvent.clientY, 0, moveEvent.clientY - rect.bottom)
-  if (Math.sqrt(dx * dx + dy * dy) > props.radius) state.value.show = false
+  if (Math.sqrt(dx * dx + dy * dy) > props.radius) closeMenu()
 }
-const handleMouseLeave = () => { if (props.closeOnMouseLeave) state.value.show = false }
+const handleMouseLeave = () => { if (props.closeOnMouseLeave) closeMenu() }
 
 onMounted(() => {
   calculatePosition()
@@ -154,5 +157,12 @@ const runAction = (action: Function) => {
 
 .menu-item.danger { color: #ef4444; }
 .menu-item.danger:hover { background: #fee2e2; }
+
+div.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: transparent !important;
+  color: var(--text-muted);
+}
 
 </style>

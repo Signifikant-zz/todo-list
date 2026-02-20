@@ -5,6 +5,7 @@
   >
     <div
         class="todo-row"
+        :class="{'is-active-context': contextMenu.activeItem === item}"
         @contextmenu.prevent="onContextMenu($event, item)"
     >
       <div class="checkbox-area">
@@ -79,12 +80,15 @@ import {
   useTodoStore,
   type TodoItem
 }                             from '@/composables/useTodoStore'
-import {useContextMenu}       from '@/composables/useContextMenu'
+import { useContextMenu }     from '@/composables/useContextMenu'
 
 
 const props                   = defineProps<{ item: TodoItem, isTopLevel?: boolean }>()
 const store                   = useTodoStore()
-const { openContextMenu }     = useContextMenu()
+const {
+  openContextMenu,
+  contextMenu
+}                             = useContextMenu()
 
 // Wir benötigen nur noch editingId und selectedListId für die Logik
 const { editingId, selectedListId, editBuffer } = store
@@ -133,7 +137,7 @@ const onContextMenu = (e: MouseEvent, item: TodoItem) => {
         if (selectedListId.value) store.deleteWithUndo('todo', item);
       }
     }
-  ])
+  ], item)
 }
 </script>
 
