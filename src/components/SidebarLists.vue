@@ -25,19 +25,20 @@
           :prevent-on-filter="false"
           @start="onDragStart"
           @end="onDragEnd"
-          @change="store.handleListDrag"
+          @change="handleListDrag"
       >
         <template #header>
           <div
               class="sidebar-header active-header no-drag"
-              @click="store.toggleActiveLists"
-              :class="{ 'is-locked': isSelectedInActive && isActiveExpanded }"
+              @click="toggleActiveLists"
           >
-            <h3>
+            <h3
+              :class="{ 'is-locked': isSelectedInActive && isActiveExpanded }"
+            >
               <span class="chevron" :class="{ 'is-rotated': isActiveExpanded }">▶</span>
               ToDo Listen ({{ activeLists?.length || 0 }})
             </h3>
-            <button @click.stop="store.handleCreateList" class="add-btn">+</button>
+            <button @click.stop="handleCreateList" class="add-btn">+</button>
           </div>
         </template>
 
@@ -46,8 +47,8 @@
               v-show="isActiveExpanded"
               class="list-item"
               :class="{ 'is-selected': selectedListId === element.id, 'is-active-context': contextMenu.activeItem === element }"
-              @click="store.selectList(element.id)"
-              @contextmenu.prevent="store.openListContextMenu($event, element)"
+              @click="selectList(element.id)"
+              @contextmenu.prevent="openListContextMenu($event, element)"
           >
             <span class="drag-handle">⠿</span>
             <div class="title-container">
@@ -55,16 +56,16 @@
                   v-if="editingId === element.id"
                   v-model="editBuffer"
                   class="app-inline-input"
-                  @blur="store.finishListEdit(element)"
-                  @keyup.enter="store.finishListEdit(element)"
+                  @blur="finishListEdit(element)"
+                  @keyup.enter="finishListEdit(element)"
                   v-focus
               />
               <div v-else class="title-row">
                 <span class="title">{{ element.title }}</span>
-                <span class="todo-counter">{{ store.getListProgress(element) }}</span>
+                <span class="todo-counter">{{ getListProgress(element) }}</span>
               </div>
             </div>
-            <button v-if="editingId !== element.id" class="menu-trigger" @click.stop="store.openListContextMenu($event, element)">
+            <button v-if="editingId !== element.id" class="menu-trigger" @click.stop="openListContextMenu($event, element)">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
                 <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
               </svg>
@@ -107,12 +108,12 @@
           class="drag-container-flex"
           @start="onDragStart"
           @end="onDragEnd"
-          @change="store.handleListDrag"
+          @change="handleListDrag"
       >
         <template #header>
           <div
               class="sidebar-header archive-header no-drag"
-              @click="store.toggleArchive"
+              @click="toggleArchive"
               :class="{ 'is-locked': isSelectedInArchive && isArchiveExpanded }"
           >
             <h3>
@@ -127,15 +128,15 @@
             v-show="isArchiveExpanded"
             class="list-item is-done"
             :class="{ 'is-selected': selectedListId === element.id, 'is-active-context': contextMenu.activeItem === element }"
-            @click="store.selectList(element.id)"
-            @contextmenu.prevent="store.openListContextMenu($event, element)"
+            @click="selectList(element.id)"
+            @contextmenu.prevent="openListContextMenu($event, element)"
           >
             <span class="drag-handle">⠿</span>
             <div class="title-container">
               <span class="title">{{ element.title }}</span>
-              <span class="todo-counter">{{ store.getListProgress(element) }}</span>
+              <span class="todo-counter">{{ getListProgress(element) }}</span>
             </div>
-            <button class="menu-trigger" @click.stop="store.openListContextMenu($event, element)">
+            <button class="menu-trigger" @click.stop="openListContextMenu($event, element)">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
                 <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
               </svg>
@@ -166,17 +167,27 @@ const { contextMenu }         = useContextMenu()
 
 const store                   = useTodoStore()
 
+// Funktionen einfach so rausnehmen
 const {
-  activeLists,
-  inactiveLists,
-  selectedListId,
-  editingId,
-  editBuffer,
-  isArchiveExpanded,
-  isActiveExpanded,
-  isSelectedInArchive,
-  isSelectedInActive
-}                             = store
+  handleCreateList,
+  toggleActiveLists,
+  selectList,
+  finishListEdit,
+  getListProgress,
+  toggleArchive,
+  openListContextMenu,
+  handleListDrag
+} = store
+
+const activeLists             = store.activeLists
+const inactiveLists           = store.inactiveLists
+const selectedListId          = store.selectedListId
+const editingId               = store.editingId
+const editBuffer              = store.editBuffer
+const isActiveExpanded        = store.isActiveExpanded
+const isArchiveExpanded       = store.isArchiveExpanded
+const isSelectedInActive      = store.isSelectedInActive
+const isSelectedInArchive     = store.isSelectedInArchive
 
 const sidebarRef              = useTemplateRef<HTMLElement>('sidebarRef')
 const activeHeight            = ref(350)
@@ -282,8 +293,8 @@ onUnmounted(() => {
   -moz-user-select: none;
 }
 .sidebar-header h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-main); margin: 0; display: flex; align-items: center; }
-.sidebar-header.is-locked { cursor: default; }
-.sidebar-header.is-locked .chevron { opacity: 0.2; }
+.sidebar-header .is-locked { cursor: default; }
+.sidebar-header .is-locked .chevron { opacity: 0.2; }
 
 .resizer-h {
   flex: 0 0 8px;

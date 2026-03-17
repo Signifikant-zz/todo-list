@@ -1,5 +1,8 @@
 <template>
-  <div class="agenda-wrapper">
+  <div
+      class="agenda-wrapper"
+      :class="{'is-expanded': isAgendaExpanded }"
+  >
     <header class="agenda-header" @click="toggleAgenda">
       <h3>
         <span class="chevron" :class="{ 'is-rotated': isAgendaExpanded }">▶</span>
@@ -113,6 +116,24 @@ const openEntryMenu = (e: MouseEvent, entry: any) => {
 </script>
 
 <style scoped>
+.agenda-wrapper{
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  overflow-y: hidden;
+}
+
+.agenda-wrapper.is-expanded {
+  animation: delayedScroll 0s forwards;
+  animation-delay: 0.5s;
+}
+
+@keyframes delayedScroll {
+  to { overflow-y: auto; }
+}
+
+
 .agenda-header {
   height: 64px;
   display: flex;
@@ -128,9 +149,10 @@ h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-main); margin: 0; di
 .chevron.is-rotated { transform: rotate(90deg); }
 
 .agenda-content {
+  flex: 1;
   padding: var(--spacing-s);
   padding-top: 0;
-  overflow-y: auto;
+  min-height: 0;
   height: 100%;
 }
 

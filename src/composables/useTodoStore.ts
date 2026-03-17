@@ -101,6 +101,16 @@ export function useTodoStore() {
     if (selectedList.value) {
       updateTreeStatus(selectedList.value.todos)
     }
+
+    const savedArchive = localStorage.getItem('archive_expanded')
+    if (savedArchive !== null) {
+      isArchiveExpanded.value = savedArchive === 'true'
+    }
+
+    const savedActive = localStorage.getItem('active_lists_expanded')
+    if (savedActive !== null) {
+      isActiveExpanded.value = savedActive === 'true'
+    }
   }
 
   const ensureSubTodos = (items: any[]): TodoItem[] => {
@@ -200,12 +210,14 @@ export function useTodoStore() {
     if (isActiveExpanded.value && isSelectedInActive.value) return;
     isActiveExpanded.value = !isActiveExpanded.value;
     if (!isActiveExpanded.value && !isArchiveExpanded.value) isArchiveExpanded.value = true;
+    saveToLocalStorage();
   };
 
   const toggleArchive = () => {
     if (isArchiveExpanded.value && isSelectedInArchive.value) return;
     isArchiveExpanded.value = !isArchiveExpanded.value;
     if (!isArchiveExpanded.value && !isActiveExpanded.value) isActiveExpanded.value = true;
+    saveToLocalStorage()
   };
 
   const handleCreateList = () => {

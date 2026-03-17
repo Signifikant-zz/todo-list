@@ -72,31 +72,29 @@
 
 <script setup lang="ts">
 
-import {
-  ref,
-  computed,
-  watch
-}                             from 'vue';
+import {onMounted, watch} from 'vue';
 
 import { Calendar }           from 'v-calendar';
 import 'v-calendar/style.css';
 
 import CalendarDayInfoModal   from '@/components/CalendarDayInfoModal.vue'
 
-import { useContextMenu }     from '@/composables/useContextMenu'
-import { useCalendarModal }   from '@/composables/useCalendarModal'
-import { useCalendarEntries } from '@/composables/useCalendarEntries'
+import { useCalendar }        from '@/composables/useCalendar'
 
-const { openContextMenu }     = useContextMenu()
-const { openForNew }          = useCalendarModal()
-const { entries }             = useCalendarEntries()
+const {
+  selectedRange,
+  calendarAttributes,
+  popoverData,
+  initGlobalListeners,
+  onDayRightClick,
+  onDayMouseDown,
+  onDayMouseEnter,
+  onDayMouseLeave,
+  onGlobalMouseDown
+}                             = useCalendar()
 
-interface DateRange {
-  start: Date;
-  end: Date;
-}
 
-const selectedRange = ref<DateRange | null>(null);
+
 
 watch(selectedRange, (newRange) => {
   if (newRange) {
@@ -104,194 +102,7 @@ watch(selectedRange, (newRange) => {
   }
 });
 
-const calendarAttributes = computed(() => {
-  const attrs: any[] = [];
 
-  // Heute Markierung
-  attrs.push({ key: 'today', dates: new Date() });
-
-  // Auswahl Markierung
-  if (selectedRange.value) {
-    attrs.push({
-      key: 'selection',
-      dates: selectedRange.value,
-    });
-  }
-
-  // Termine
-  entries.value.forEach(entry => {
-    const start = new Date(entry.startDate);
-    const end = new Date(entry.endDate || entry.startDate);
-    const isBar = entry.isFullDay || (start.toDateString() !== end.toDateString());
-
-    attrs.push({
-      key: `entry-${entry.id}`,
-      dates: { start, end },
-      customData: { ...entry, isBar }, // Wir geben alles an den Slot weiter
-      popover: { label: entry.title, visibility: 'hover' } // Das Plugin-Popover bleibt aktiv!
-    });
-  });
-
-  return attrs;
-});
-
-const onDayClick = (day: any) => {
-  if (!day || day.notInMonth) {
-    selectedRange.value = null; // Klick auf graue Tage löscht Auswahl
-    return;
-  }
-
-  // Wenn man auf den bereits einzeln selektierten Tag klickt -> Abwählen (Toggle)
-  if (selectedRange.value &&
-      selectedRange.value.start.getTime() === day.date.getTime() &&
-      selectedRange.value.end.getTime() === day.date.getTime()) {
-    selectedRange.value = null;
-    return;
-  }
-
-  // Normaler Klick setzt Einzel-Tag
-  selectedRange.value = { start: day.date, end: day.date };
-};
-
-const onDayRightClick = (event: MouseEvent) => {
-  const target = event.target as HTMLElement;
-  const dayEl = target.closest('.vc-day');
-  if (!dayEl) return;
-
-  const dateClass = Array.from(dayEl.classList).find(cls => cls.startsWith('id-'));
-  if (dateClass) {
-    const clickedDate = new Date(dateClass.replace('id-', ''));
-    const clickedTime = clickedDate.setHours(0,0,0,0);
-
-    let isInside = false;
-    if (selectedRange.value) {
-      const startT = new Date(selectedRange.value.start).setHours(0,0,0,0);
-      const endT = new Date(selectedRange.value.end).setHours(0,0,0,0);
-      isInside = clickedTime >= startT && clickedTime <= endT;
-    }
-
-    // 4. Verhalten bei Rechtsklick:
-    if (!isInside) {
-      // Wenn man außerhalb der Range rechtsklickt: Range verwerfen, diesen Tag wählen
-      selectedRange.value = { start: clickedDate, end: clickedDate };
-    }
-    // Wenn isInside true ist, machen wir GAR NICHTS mit selectedRange (sie bleibt wie sie ist)
-
-    // 5. Kontextmenü öffnen (nutzt die bestehende oder gerade aktualisierte Range)
-    openContextMenu(event, [
-      {
-        label: 'Neuer Termin',
-        action: () => openForNew(selectedRange.value!)
-      }
-    ]);
-  }
-};
-
-const isDragging = ref(false);
-const hoveredDay = ref<any>(null);
-let hoverTimer: ReturnType<typeof setTimeout> | null = null;
-const popoverData = ref({
-  show: false,
-  day: null as any,
-  entries: [] as any[],
-  anchorRect: null as DOMRect | null
-});
-
-const onDayMouseDown = (event: MouseEvent, day: any) => {
-  // Wenn es NICHT die linke Maustaste ist, brechen wir hier ab.
-  // Der Rechtsklick wird separat in onDayRightClick behandelt.
-  if (event.button !== 0) return;
-
-  // 1. Abwahl: Klick auf graue/leere Zellen (nicht im aktuellen Monat)
-  if (!day || day.notInMonth) {
-    selectedRange.value = null;
-    isDragging.value = false;
-    return;
-  }
-
-  const clickedTime = new Date(day.date).setHours(0, 0, 0, 0);
-
-  // 2. Prüfen, ob der Klick in die bestehende Auswahl fällt (für Toggle/Abwahl)
-  let isInside = false;
-  if (selectedRange.value) {
-    const startT = new Date(selectedRange.value.start).setHours(0, 0, 0, 0);
-    const endT = new Date(selectedRange.value.end).setHours(0, 0, 0, 0);
-    isInside = clickedTime >= startT && clickedTime <= endT;
-  }
-
-  // 3. Wenn bereits markiert -> Abwählen (Deselect)
-  if (isInside) {
-    selectedRange.value = null;
-    isDragging.value = false;
-  } else {
-    // 4. Sonst: Neue Auswahl starten und Drag-Modus aktivieren
-    isDragging.value = true;
-    selectedRange.value = {
-      start: new Date(day.date),
-      end: new Date(day.date)
-    };
-  }
-};
-
-const onDayMouseEnter = (event: MouseEvent, day: any, dayAttributes: any[] = []) => {
-  // dragging
-  if (isDragging.value && selectedRange.value && !day.notInMonth) {
-    const start = selectedRange.value.start;
-    const current = day.date;
-
-    if (current < start) {
-      // FEHLERFALL: User zieht nach hinten -> Auswahl aufheben
-      selectedRange.value = null;
-    } else {
-      // NORMALFALL: Range nach vorne erweitern
-      selectedRange.value = {
-        ...selectedRange.value,
-        end: current
-      };
-    }
-  }
-
-  // Popover
-  if (hoverTimer) clearTimeout(hoverTimer);
-
-  if (!isDragging.value && day && !day.notInMonth) {
-
-    const dayEntries = dayAttributes
-        .filter(a => a.customData)
-        .map(a => a.customData);
-
-    if (dayEntries.length > 0) {
-      // WICHTIG: Das Rect VOR dem Timeout sichern
-      const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-
-      hoverTimer = setTimeout(() => {
-        // Wir setzen das Objekt komplett neu
-        popoverData.value = {
-          show: true,
-          day: day,
-          entries: dayEntries,
-          anchorRect: rect
-        };
-      }, 300);
-    }
-  }
-};
-
-const onDayMouseLeave = () => {
-  if (hoverTimer) {
-    clearTimeout(hoverTimer);
-    hoverTimer = null;
-  }
-  // Sofortiges Ausblenden
-  popoverData.value.show = false;
-};
-
-// Globales Mouseup, damit das "Ziehen" aufhört, auch wenn man außerhalb loslässt
-if (typeof window !== 'undefined') {
-  window.addEventListener('mouseup', () => {
-    isDragging.value = false;
-  });
-}
 
 const getSelectionClass = (day: any, attributes: any) => {
   const range = selectedRange.value;
@@ -305,22 +116,9 @@ const getSelectionClass = (day: any, attributes: any) => {
   return 'is-middle';
 };
 
-const onGlobalMouseDown = (event: MouseEvent) => {
-  if (event.button !== 0) return; // Rechtsklick ignorieren
-
-  const target = event.target as HTMLElement;
-
-  // Wir prüfen, ob der Klick innerhalb deines aktiven Day-Wrappers gelandet ist
-  const isInsideActiveDay = target.closest('.is-active-month');
-
-  // NUR wenn wir NICHT auf einen aktiven Tag geklickt haben, setzen wir zurück
-  if (!isInsideActiveDay) {
-    selectedRange.value = null;
-    isDragging.value = false;
-    // Wir rufen hier KEIN stopPropagation auf, damit der Kalender
-    // (z.B. für Monatswechsel-Buttons) normal weiterarbeiten kann.
-  }
-};
+onMounted(() => {
+  initGlobalListeners()
+})
 
 </script>
 

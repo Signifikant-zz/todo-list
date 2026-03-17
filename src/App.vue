@@ -84,7 +84,9 @@ import CalendarEntryModal     from '@/components/CalendarEntryModal.vue'
 
 import { useCalendar }        from '@/composables/useCalendar'
 
-const { isAgendaExpanded }    = useCalendar()
+const calendarStore           = useCalendar()
+
+const isAgendaExpanded        = calendarStore.isAgendaExpanded
 
 // --- KONSTANTEN ---
 const WIDTH_LIMITS = {
@@ -246,6 +248,8 @@ watch(isAgendaExpanded, (expanded) => {
       calendarHeight.value = HEIGHT_LIMITS.calendar.min
     }
   }
+
+  localStorage.setItem('agenda_expanded', isAgendaExpanded.value.toString())
 })
 
 // --- DYNAMISCHES LAYOUT (WINDOW RESIZE) ---
@@ -397,7 +401,8 @@ const appStyle = computed<CSSProperties>(() => ({
   height: 8px;
   cursor: row-resize;
   background: var(--bg2);
-  z-index: 10;
+  z-index: 20;
+  position: relative;
 }
 
 .no-transition {
