@@ -14,7 +14,7 @@
               type="checkbox"
               v-model="item.isDone"
               :class="{ 'is-indeterminate': item.isIndeterminate }"
-              @change="store.handleCheckboxChange(item)"
+              @change="itemService.handleCheckboxChange(item)"
           />
           <span class="checkmark"></span>
         </label>
@@ -34,7 +34,7 @@
             v-else
             class="todo-text"
             :class="{ 'is-done': item.isDone }"
-            @dblclick="store.startEdit(item.id, item.text)"
+            @dblclick="listService.startEdit(item.id, item.text)"
         >
           {{ item.text }}
         </span>
@@ -61,9 +61,9 @@
           :invert-swap="true"
           :animation="200"
           ghost-class="sortable-ghost"
-          @start="store.setDragging(true)"
-          @end="store.setDragging(false)"
-          @change="store.handleTodoDrag()"
+          @start="listService.setDragging(true)"
+          @end="listService.setDragging(false)"
+          @change="itemService.handleTodoDrag()"
       >
         <template #item="{ element }">
           <TodoItemRow :item="element" :is-top-level="false" />
@@ -76,22 +76,23 @@
 <script setup lang="ts">
 import draggable              from 'vuedraggable'
 
-import {
-  useTodoStore,
-  type TodoItem
-}                             from '@/composables/useTodoStore'
-import { useContextMenu }     from '@/composables/useContextMenu'
+import type { TodoItem }      from '@/types/todo'
 
+import { useContextMenu }     from '@/composables/useContextMenu'
+import { useTodoLists }       from '@/composables/useTodoLists'
+import { useTodoItems }       from '@/composables/useTodoItems'
 
 const props                   = defineProps<{ item: TodoItem, isTopLevel?: boolean }>()
-const store                   = useTodoStore()
+
+const listService             = useTodoLists()
+const itemService             = useTodoItems()
+
 const {
   openContextMenu,
   contextMenu
 }                             = useContextMenu()
 
-// Wir benötigen nur noch editingId und selectedListId für die Logik
-const { editingId, selectedListId, editBuffer } = store
+const { editingId, selectedListId, editBuffer } = listService
 
 const onFinishEdit = () => {
   const trimmed = editBuffer.value.trim();
@@ -99,13 +100,13 @@ const onFinishEdit = () => {
   if (!trimmed) {
     if (props.item.text === '') {
       // Es war ein brandneues, noch leeres Unter-Todo -> Still löschen
-      store.deleteImmediately('todo', props.item)
+      itemService.deleteItemImmediately(props.item)
     }
     // Bei bestehenden Todos: Einfach Modus schließen, alter Text bleibt
-    store.cancelEdit()
+    listService.cancelEdit()
   } else {
     // Normales Speichern
-    store.applyEdit((newText) => {
+    listService.applyEdit((newText) => {
       props.item.text = newText
     })
   }
@@ -114,9 +115,9 @@ const onFinishEdit = () => {
 const onCancel = () => {
   if (props.item.text === '') {
     // Auch beim Drücken von ESC: Wenn es neu & leer war, weg damit
-    store.deleteImmediately('todo', props.item)
+    itemService.deleteItemImmediately(props.item)
   }
-  store.cancelEdit()
+  listService.cancelEdit()
 }
 
 const onContextMenu = (e: MouseEvent, item: TodoItem) => {
@@ -124,17 +125,17 @@ const onContextMenu = (e: MouseEvent, item: TodoItem) => {
     {
       label: 'Unteraufgabe hinzufügen',
       action: () => {
-        store.addSubTodo(item.id)
+        itemService.addSubTodo(item.id)
       }
     },
     {
       label: 'Bearbeiten',
-      action: () => store.startEdit(item.id, item.text)
+      action: () => listService.startEdit(item.id, item.text)
     },
     {
       label: 'Löschen', variant: 'danger',
       action: () => {
-        if (selectedListId.value) store.deleteWithUndo('todo', item);
+        if (selectedListId.value) itemService.deleteItemWithUndo(item);
       }
     }
   ], item)

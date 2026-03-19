@@ -53,10 +53,10 @@ import draggable              from 'vuedraggable'
 
 import AppContextMenu         from '@/components/AppContextMenu.vue'
 import TodoItemRow            from '@/components/TodoItemRow.vue'
-import { useTodoStore }       from '@/composables/useTodoStore.ts'
+import { useTodoLists }       from '@/composables/useTodoLists.ts'
 import { useContextMenu }     from '@/composables/useContextMenu'
 
-const store                   = useTodoStore()
+const store                   = useTodoLists()
 const { selectedList }        = store
 const { contextMenu }         = useContextMenu()
 

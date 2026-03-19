@@ -160,12 +160,12 @@ import {
 }                             from 'vue'
 import draggable              from 'vuedraggable'
 
-import { useTodoStore }       from '@/composables/useTodoStore'
+import { useTodoLists }       from '@/composables/useTodoLists'
 import { useContextMenu }     from '@/composables/useContextMenu'
 
 const { contextMenu }         = useContextMenu()
 
-const store                   = useTodoStore()
+const store                   = useTodoLists()
 
 // Funktionen einfach so rausnehmen
 const {

@@ -66,7 +66,7 @@ import { computed }           from 'vue'
 import { useCalendar }        from '@/composables/useCalendar'
 import { useCalendarEntries } from '@/composables/useCalendarEntries'
 import { useCalendarModal }   from '@/composables/useCalendarModal'
-import { useTodoStore }       from '@/composables/useTodoStore'
+import { useTodoLists }       from '@/composables/useTodoLists'
 import { useContextMenu }     from '@/composables/useContextMenu'
 
 const {
@@ -78,7 +78,7 @@ const {
   deleteEntry
 }                             = useCalendarEntries()
 const { openForEdit }         = useCalendarModal()
-const { selectList }          = useTodoStore()
+const { selectList }          = useTodoLists()
 const {
   openContextMenu,
   contextMenu

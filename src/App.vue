@@ -7,7 +7,7 @@
     <div class="layout" ref="layoutRef">
       <section class="lists-panel">
 <!--        <div class="panel-content">Listen ({{ Math.round(listsWidth) }}px)</div>-->
-        <SidebarLists />
+        <TodoListsSitebar />
       </section>
 
       <div
@@ -18,7 +18,7 @@
 
       <main class="todos-panel">
 <!--        <div class="panel-content">Todos ({{ Math.round(todosWidth) }}px)</div>-->
-        <TodoPanel />
+        <TodoItemsPanel />
       </main>
 
       <div
@@ -75,8 +75,8 @@ import {
 }                             from 'vue'
 import type { CSSProperties } from 'vue'
 
-import SidebarLists           from '@/components/SidebarLists.vue'
-import TodoPanel              from '@/components/TodoPanel.vue'
+import TodoListsSitebar           from '@/components/TodoListsSitebar.vue'
+import TodoItemsPanel              from '@/components/TodoItemsPanel.vue'
 import UndoToast              from '@/components/UndoToast.vue'
 import Agenda                 from '@/components/Agenda.vue'
 import Calendar               from '@/components/Calendar.vue'
@@ -84,9 +84,9 @@ import CalendarEntryModal     from '@/components/CalendarEntryModal.vue'
 
 import { useCalendar }        from '@/composables/useCalendar'
 
-const calendarStore           = useCalendar()
-
-const isAgendaExpanded        = calendarStore.isAgendaExpanded
+// const calendarStore           = useCalendar()
+// const isAgendaExpanded        = calendarStore.isAgendaExpanded
+const { isAgendaExpanded }       = useCalendar()
 
 // --- KONSTANTEN ---
 const WIDTH_LIMITS = {

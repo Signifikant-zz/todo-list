@@ -11,8 +11,8 @@
           {{ undoAction.type === 'list' ? 'Liste' : 'Eintrag' }} gelöscht
         </span>
         <div class="actions">
-          <button @click="store.undoDeletion" class="undo-btn">Rückgängig</button>
-          <button @click="store.commitDeletion" class="close-btn">✕</button>
+          <button @click="handleUndoDeletion" class="undo-btn">Rückgängig</button>
+          <button @click="commitDeletion" class="close-btn">✕</button>
         </div>
       </div>
     </div>
@@ -20,15 +20,35 @@
 </template>
 
 <script setup lang="ts">
-import { useTodoStore } from '../composables/useTodoStore'
 
-const store = useTodoStore()
+import { useUndoToast }       from '@/composables/useUndoToast'
+import { useTodoLists }       from '@/composables/useTodoLists'
+import { useTodoItems }       from '@/composables/useTodoItems'
 
-/** * Wir extrahieren die Refs direkt aus dem Store-Objekt.
- * Da sie im Store bereits als 'ref' definiert sind,
- * bleibt die Reaktivität ohne toRefs() erhalten.
- */
-const { showUndoToast, undoAction } = store
+const toastService            = useUndoToast()
+const listService             = useTodoLists()
+const itemService             = useTodoItems()
+
+const showUndoToast           = toastService.showUndoToast
+const undoAction              = toastService.undoAction
+
+const { commitDeletion }      = toastService
+
+const handleUndoDeletion = () => {
+  if (!undoAction.value) return
+
+  if (undoAction.value.type === 'list') {
+    // Ruf die Wiederherstellung im Listen-Store auf
+    listService.undoDeleteList(undoAction.value)
+  } else {
+    // Ruf die Wiederherstellung im Item-Store auf
+    itemService.undoDeleteItem(undoAction.value)
+  }
+
+  // Danach den Toast schließen
+  commitDeletion()
+}
+
 </script>
 
 <style scoped>

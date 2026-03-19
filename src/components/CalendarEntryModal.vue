@@ -164,7 +164,7 @@ import { DatePicker }         from 'v-calendar';
 
 import { useCalendarModal }   from '@/composables/useCalendarModal'
 import { useCalendarEntries } from '@/composables/useCalendarEntries'
-import { useTodoStore }       from '@/composables/useTodoStore'
+import { useTodoLists }       from '@/composables/useTodoLists'
 import { useContextMenu }     from '@/composables/useContextMenu'
 
 const {
@@ -179,7 +179,7 @@ const {
 }                             = useCalendarEntries()
 
 const { openContextMenu }     = useContextMenu()
-const todoStore               = useTodoStore()
+const todoStore               = useTodoLists()
 const nativePicker            = useTemplateRef<HTMLInputElement>('nativePicker')
 
 const titleInputRef           = useTemplateRef<HTMLInputElement>('titleInputRef')
